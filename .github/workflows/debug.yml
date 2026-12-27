@@ -1,0 +1,11 @@
+name: debug
+on: { push: { branches: [webkit-debug] } }
+jobs:
+  t:
+    strategy: { fail-fast: false, matrix: { v: [latest, 1.55.0] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          mkdir /tmp/w && cp debug.mjs /tmp/w && cd /tmp/w && npm init -y >/dev/null && npm i playwright@${{ matrix.v }} && npx playwright install --with-deps webkit && node debug.mjs
