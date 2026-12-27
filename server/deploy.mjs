@@ -1,10 +1,20 @@
-// Puts the ranking online. Needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID; does nothing without them.
+// Puts the ranking online. Needs CLOUDFLARE_API_TOKEN; does nothing without it.
+// CLOUDFLARE_ACCOUNT_ID is only needed when the token can reach more than one account.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 
-if (!process.env.CLOUDFLARE_API_TOKEN || !process.env.CLOUDFLARE_ACCOUNT_ID) {
-  console.log("::notice::The ranking is not online yet. Add the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to deploy it.");
+if (!process.env.CLOUDFLARE_API_TOKEN) {
+  console.log("::notice::The ranking is not online yet. Add the secret CLOUDFLARE_API_TOKEN to deploy it.");
   process.exit(0);
+}
+if (!process.env.CLOUDFLARE_ACCOUNT_ID) {
+  const answer = await fetch("https://api.cloudflare.com/client/v4/accounts", { headers: { authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN.trim()}` } }).then((r) => r.json());
+  if (answer.result?.length !== 1) {
+    const why = answer.success ? `The token can reach ${answer.result.length} accounts. It needs Account Settings Read, or add the secret CLOUDFLARE_ACCOUNT_ID.` : `Cloudflare refused the token: ${answer.errors?.map((e) => e.message).join(", ")}`;
+    console.log(`::error::${why}`);
+    process.exit(1);
+  }
+  process.env.CLOUDFLARE_ACCOUNT_ID = answer.result[0].id;
 }
 const wrangler = (...args) => {
   try {

@@ -49,7 +49,7 @@ npm run dev       # test environment on port 8787
 cd ../app && VITE_API=http://127.0.0.1:8787 npm run dev
 ```
 
-Going online: add the repository secrets `CLOUDFLARE_API_TOKEN` (permissions: Workers Scripts Edit and D1 Edit) and `CLOUDFLARE_ACCOUNT_ID`. The next push creates the database, applies the migrations and deploys. The address reaches the apps through `version.json`. Without these secrets the app says the ranking is not online yet.
+Going online: add the repository secret `CLOUDFLARE_API_TOKEN` (permissions: Workers Scripts Edit, D1 Edit and Account Settings Read). The next push creates the database, applies the migrations and deploys. The address reaches the apps through `version.json`. Without this secret the app says the ranking is not online yet.
 
 To hide a suspicious player: `npx wrangler d1 execute DB --remote --command "UPDATE players SET hidden = 1 WHERE id = 123"`.
 
