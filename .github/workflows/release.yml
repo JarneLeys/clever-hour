@@ -33,14 +33,6 @@ jobs:
           npm test
           npm run build
           npx cap sync android
-      - name: Play the web version in Safari's engine
-        run: |
-          node site/build.mjs
-          cd app && npx playwright install --with-deps webkit
-          node test/web.mjs webkit
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with: { name: iphone-screenshots, path: shots }
       - name: Build the signed APK
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
@@ -62,8 +54,27 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with: { path: site/dist }
 
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: Play the web version in Safari's engine
+        run: |
+          cd app
+          npm ci
+          npm run build
+          node ../site/build.mjs
+          npx playwright install webkit
+          node test/web.mjs webkit
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: iphone-screenshots, path: shots }
+
   site:
-    needs: apk
+    needs: [apk, iphone]
     runs-on: ubuntu-latest
     permissions:
       pages: write
