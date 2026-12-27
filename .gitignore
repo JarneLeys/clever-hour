@@ -8,3 +8,5 @@ dist/
 shots/
 wrangler.deploy.json
 .wrangler/
+avd/
+emulator.log

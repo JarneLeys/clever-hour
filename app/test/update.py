@@ -6,11 +6,17 @@ APP = "io.github.jarneleys.cleverhour"
 WANTED = os.environ["APP_VERSION"]
 SDK = os.environ["ANDROID_HOME"]
 IMAGE = "system-images;android-34;google_apis;x86_64"
+AVDS = os.path.abspath("avd")
+os.makedirs(AVDS, exist_ok=True)
+os.environ["ANDROID_AVD_HOME"] = AVDS
 tool = lambda name: f"{SDK}/cmdline-tools/latest/bin/{name}"
 os.makedirs("shots", exist_ok=True)
 
 def run(*args, **kw):
-    return subprocess.run(args, capture_output=True, text=True, **kw).stdout
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=60, **kw).stdout
+    except subprocess.TimeoutExpired:
+        return ""
 def adb(*args):
     return run(f"{SDK}/platform-tools/adb", *args)
 def shell(command):
@@ -22,8 +28,9 @@ def fail(text):
     print("::error::" + message.replace("%", "%25").replace("\n", "%0A"))
     sys.exit(1)
 def shot(name):
+    print("shot", name, flush=True)
     with open(f"shots/{name}.png", "wb") as f:
-        f.write(subprocess.run([f"{SDK}/platform-tools/adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+        f.write(subprocess.run([f"{SDK}/platform-tools/adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
 def version():
     found = re.search(r"versionName=(\S+)", shell(f"dumpsys package {APP}"))
     return found and found[1]
@@ -54,7 +61,11 @@ def wait_for_update(seconds):
         time.sleep(2)
 def start_old():
     adb("uninstall", APP)
-    print(adb("install", OLD).strip(), version())
+    for _ in range(5):
+        print(adb("install", OLD).strip(), version())
+        if version():
+            break
+        time.sleep(10)
     # The switch "Allow from this source" that a player turns on at the first update.
     shell(f"appops set {APP} REQUEST_INSTALL_PACKAGES allow")
     shell(f"am start -n {APP}/.MainActivity")
@@ -70,15 +81,16 @@ else:
 
 subprocess.run([tool("sdkmanager"), "--install", IMAGE, "emulator", "platform-tools"], input="y\n" * 20, text=True, stdout=subprocess.DEVNULL, check=True)
 subprocess.run([tool("avdmanager"), "create", "avd", "--force", "-n", "test", "-k", IMAGE, "-d", "pixel_4"], input="no\n", text=True, check=True)
-emulator = subprocess.Popen([f"{SDK}/emulator/emulator", "-avd", "test", "-no-window", "-no-audio", "-no-boot-anim", "-no-snapshot", "-gpu", "swiftshader_indirect"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+emulator = subprocess.Popen([f"{SDK}/emulator/emulator", "-avd", "test", "-no-window", "-no-audio", "-no-boot-anim", "-no-snapshot", "-gpu", "swiftshader_indirect"], stdout=open("emulator.log", "w"), stderr=subprocess.STDOUT)
 try:
-    adb("wait-for-device")
-    for _ in range(150):
+    for _ in range(200):
+        if emulator.poll() is not None:
+            break
         if shell("getprop sys.boot_completed").strip() == "1":
             break
         time.sleep(2)
     else:
-        fail("The emulator did not start")
+        fail("The emulator did not start: " + open("emulator.log").read()[-1500:])
     time.sleep(10)
     shell("input keyevent 82")
 
