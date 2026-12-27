@@ -4,72 +4,85 @@ import { GAME_NAMES, type GameId } from "../config/app";
 import { loadBoard, messageOf, report, type ApiError } from "../core/ranking";
 import { leaveGroup, loadGroups } from "../core/groups";
 import { go, remember, store } from "../core/store";
+import { ordinal } from "../core/words";
 import { dial, gameById } from "../games/registry";
 import { t } from "../i18n/en";
 import { Icon } from "../ui/Icon";
+import { Choice, Face, Page } from "../ui/Page";
 
 const r = t.ranking;
 const RANGES: Range[] = ["today", "week", "all", "endless"];
 const BOARDS: ("all" | GameId)[] = ["all", ...dial];
-const nameOf = (game: GameId | "all") => (game === "all" ? r.all : GAME_NAMES[game]);
+type Pick = GameId | "all";
+const nameOf = (game: Pick) => (game === "all" ? r.all : GAME_NAMES[game]);
+
+/** Boards seen before show at once, while the newest version is on its way. */
+const seen = new Map<string, Board>();
 
 export function Ranking() {
   const { ranking, api, groups, route } = store;
-  const [chosen, setGame] = useState<GameId | "all">("all");
+  const [chosen, setGame] = useState<Pick>("all");
   const [range, setRange] = useState<Range>((route.name === "ranking" && route.range) || "today");
   // A run belongs to one game, so there is no board of all games together.
-  const game = range === "endless" && chosen === "all" ? dial[0] : chosen;
+  const game: Pick = range === "endless" && chosen === "all" ? dial[0] : chosen;
   const group = groups.find((g) => g.id === store.group);
-  const [board, setBoard] = useState<Board | null>(null);
+  const id = ranking.status === "on" ? ranking.id : null;
+  const key = `${store.today}/${game}/${range}/${group?.id}/${id}`;
+  const [shown, setShown] = useState<{ key: string; board: Board } | null>(null);
   const [problem, setProblem] = useState("");
   const [round, setRound] = useState(0);
+  const [player, setPlayer] = useState<BoardRow | null>(null);
   const help = useRef<HTMLDialogElement>(null);
-  const id = ranking.status === "on" ? ranking.id : null;
 
   useEffect(() => void loadGroups(), [id]);
-
   useEffect(() => {
     if (!api) return;
     let current = true;
-    setBoard(null);
+    const known = seen.get(key);
+    if (known) setShown({ key, board: known });
     setProblem("");
     loadBoard(game, range, group?.id ?? null).then(
-      (b) => current && setBoard(b),
-      (error) => current && setProblem((error as ApiError).code === "offline" ? r.offline : messageOf(error)),
+      (board) => {
+        seen.set(key, board);
+        if (current) setShown({ key, board });
+      },
+      (error) => current && !known && setProblem((error as ApiError).code === "offline" ? r.offline : messageOf(error)),
     );
     return () => void (current = false);
-  }, [api, game, range, round, id, group?.id]);
+  }, [api, key, round]);
 
+  // While another board loads, the previous one stays, a little faded.
+  const board = shown?.board;
+  const waiting = shown?.key !== key;
+  const podium = board && board.players >= 3 ? board.rows.slice(0, 3) : [];
   const best = board?.rows[0]?.points ?? 0;
-  const row = (line: BoardRow) => <Row key={`${game}/${range}/${group?.id}/${line.id}`} row={line} game={game} range={range} best={best} mine={line.id === id} group={group} onRemoved={() => setRound(round + 1)} />;
+  const row = (line: BoardRow) => <Row key={line.id} row={line} game={game} range={range} best={best} mine={line.id === id} onOpen={() => setPlayer(line)} />;
 
   return (
-    <main class="page ranking">
-      <header>
-        <h1>{r.title}</h1>
-        {api && (
-          <button class={`me-pill ${ranking.status === "on" ? "" : "join"}`} onClick={() => go({ name: "account" })}>
-            {ranking.status === "on" ? <><span class="face-letter" aria-hidden="true">{[...ranking.name][0].toUpperCase()}</span><span class="cut-off">{ranking.name}</span></> : r.join}
-          </button>
-        )}
-      </header>
+    <Page
+      title={r.title}
+      kind="ranking"
+      aside={api && (
+        <button class={`me-pill ${id === null ? "join" : ""}`} onClick={() => go({ name: "account" })}>
+          {ranking.status === "on" ? <><Face id={ranking.id} name={ranking.name} /><span class="cut-off">{ranking.name}</span></> : r.join}
+        </button>
+      )}
+      head={api && (
+        <div class="scopes" role="group" aria-label={r.scope}>
+          <button aria-pressed={!group} onClick={() => remember("group", null)}>{r.everyone}</button>
+          {groups.map((g) => <button key={g.id} aria-pressed={g === group} onClick={() => remember("group", g.id)}>{g.name}</button>)}
+          <button class="add" onClick={() => go({ name: "groups" })}><Icon name="people" size={20} />{r.groups}</button>
+        </div>
+      )}
+    >
       {!api ? <p class="empty">{r.noServer}</p> : (
         <>
-          <div class="scopes" role="group" aria-label={r.scope}>
-            <button aria-pressed={!group} onClick={() => remember("group", null)}>{r.everyone}</button>
-            {groups.map((g) => <button key={g.id} aria-pressed={g === group} onClick={() => remember("group", g.id)}>{g.name}</button>)}
-            <button class="add" onClick={() => go({ name: "groups" })}><Icon name="people" size={20} />{r.groups}</button>
-          </div>
-          <div class="ranges" role="radiogroup" aria-label={r.period}>
-            {RANGES.map((value) => (
-              <label key={value}><input type="radio" name="range" checked={range === value} onChange={() => setRange(value)} /><span>{r.ranges[value]}</span></label>
-            ))}
-          </div>
+          <Choice name="range" label={r.period} value={range} options={RANGES.map((v) => [v, r.ranges[v]])} onPick={setRange} />
           <div class="chips" role="radiogroup" aria-label={r.game}>
             {BOARDS.filter((value) => value !== "all" || range !== "endless").map((value) => (
               <label key={value} class={`${value === "all" ? "" : `game-${value}`} ${game === value ? "wide" : ""}`}>
                 <input type="radio" name="game" checked={game === value} onChange={() => setGame(value)} aria-label={nameOf(value)} />
-                <span><Icon name={value === "all" ? "star" : value} size={22} />{game === value && <b>{nameOf(value)}</b>}</span>
+                <span><Icon name={value === "all" ? "star" : value} size={22} /><b>{nameOf(value)}</b></span>
               </label>
             ))}
           </div>
@@ -77,18 +90,35 @@ export function Ranking() {
           {problem ? (
             <div class="empty"><p>{problem}</p><button class="quiet" onClick={() => setRound(round + 1)}>{r.retry}</button></div>
           ) : !board ? (
-            <p class="empty" aria-busy="true">{t.loading}</p>
-          ) : !board.players ? (
+            <div class="empty" aria-busy="true"><span class="sr">{t.loading}</span></div>
+          ) : !board.players && !waiting ? (
             <p class="empty">{r.empty[range]}</p>
           ) : (
-            <ol class="board-list">
-              {board.rows.map(row)}
-              {board.around.length > 0 && <li class="gap" aria-hidden="true">···</li>}
-              {board.around.map(row)}
-            </ol>
+            <div class={`standing ${waiting ? "waits" : ""}`} aria-busy={waiting}>
+              {podium.length > 0 && (
+                <ol class="podium" key={shown!.key}>
+                  {podium.map((line, i) => (
+                    <li key={line.id} class={`step${i + 1}`}>
+                      <button onClick={() => setPlayer(line)}>
+                        <Face id={line.id} name={line.name} big />
+                        <b class="cut-off">{line.name}</b>
+                        {line.id === id && <small>{r.you}</small>}
+                        <span class="block"><strong>{line.points}</strong><small>{ordinal(line.rank)}</small></span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <ol class="board-list">
+                {board.rows.slice(podium.length).map(row)}
+                {board.around.length > 0 && <li class="gap" aria-hidden="true">···</li>}
+                {board.around.map(row)}
+              </ol>
+              {!!board.waiting?.length && <p class="waiting">{r.notYetNames(board.waiting)}</p>}
+            </div>
           )}
-          {!!board?.waiting?.length && <p class="waiting">{r.notYetNames(board.waiting)}</p>}
           <button class="quiet" onClick={() => help.current?.showModal()}>{r.how}</button>
+          {player && <PlayerCard key={player.id} row={player} game={game} range={range} mine={player.id === id} group={group} onClose={() => setPlayer(null)} onRemoved={() => { seen.clear(); setRound(round + 1); }} />}
           <dialog ref={help} class="sheet" aria-labelledby="how">
             <h2 id="how" tabIndex={-1} autofocus>{r.how}</h2>
             <dl>{dial.map((id) => <div key={id} class={`game-${id}`}><dt><Icon name={id} size={22} />{GAME_NAMES[id]}</dt><dd>{r.rules[id]}</dd></div>)}</dl>
@@ -97,37 +127,55 @@ export function Ranking() {
           </dialog>
         </>
       )}
-    </main>
+    </Page>
   );
 }
 
-function Row({ row, game, range, best, mine, group, onRemoved }: { row: BoardRow; game: GameId | "all"; range: Range; best: number; mine: boolean; group?: Group; onRemoved: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [done, setDone] = useState(false);
-  const canReport = store.ranking.status === "on" && !mine;
-  const detail = row.score === null || game === "all" ? null : range === "endless" ? t.infinite.count[game](row.score) : gameById(game).scoreLabel(row.score);
-  const canRemove = group?.owner && !mine;
+const detailOf = (row: BoardRow, game: Pick, range: Range) =>
+  row.score === null || game === "all" ? null : range === "endless" ? t.infinite.count[game](row.score) : game === "on-this-day" ? null : gameById(game).scoreLabel(row.score);
+
+function Row({ row, game, range, best, mine, onOpen }: { row: BoardRow; game: Pick; range: Range; best: number; mine: boolean; onOpen: () => void }) {
+  const detail = detailOf(row, game, range);
   return (
     <li class={mine ? "mine" : ""}>
-      <button aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span class={`place p${row.rank}`}>{row.rank}</span>
+      <button onClick={onOpen}>
+        <span class="place">{row.rank}</span>
+        <Face id={row.id} name={row.name} />
         <span class="who">
-          <span class="cut-off">{row.name}</span>
+          <span class="cut-off">{row.name}{mine ? ` (${r.you})` : ""}</span>
           {game === "all"
             ? <span class="bar-line" aria-hidden="true">{dial.filter((id) => row.parts[id]).map((id) => <i key={id} class={`game-${id}`} style={{ width: `${best ? ((row.parts[id] ?? 0) / best) * 100 : 0}%` }} />)}</span>
-            : detail && (game !== "on-this-day" || range === "endless") && <small>{detail}</small>}
+            : detail && <small>{detail}</small>}
         </span>
-        <strong>{row.points}<small> {r.pts}</small></strong>
+        <strong>{row.points}</strong>
       </button>
-      {open && (game === "all" || canReport) && (
-        <div class="more">
-          {game === "all" && (
-            <ul>{dial.map((id) => <li key={id} class={`game-${id}`}><Icon name={id} size={20} /><span>{GAME_NAMES[id]}</span><b>{row.parts[id] ?? (range === "today" ? r.notYet : 0)}</b></li>)}</ul>
-          )}
-          {canReport && <button class="flag" disabled={done} onClick={() => report(row.id).then(() => setDone(true), () => {})}>{done ? r.reported : r.report}</button>}
-          {canRemove && <button class="flag" onClick={() => leaveGroup(group.id, row.id).then(onRemoved, () => {})}>{t.groups.remove}</button>}
-        </div>
-      )}
     </li>
+  );
+}
+
+/** One player, up close. */
+function PlayerCard({ row, game, range, mine, group, onClose, onRemoved }: { row: BoardRow; game: Pick; range: Range; mine: boolean; group?: Group; onClose: () => void; onRemoved: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [done, setDone] = useState(false);
+  useEffect(() => dialog.current?.showModal(), []);
+  // Let the sheet slide away before it is gone.
+  const close = () => setTimeout(onClose, 260);
+  const detail = detailOf(row, game, range);
+  return (
+    <dialog ref={dialog} class="sheet player" onClose={close} onClick={(e) => e.target === dialog.current && dialog.current?.close()} aria-labelledby="player-name">
+      <Face id={row.id} name={row.name} big />
+      <h2 id="player-name" tabIndex={-1} autofocus>{row.name}</h2>
+      <p>{r.at(ordinal(row.rank), row.points)}{detail && <><br />{detail}</>}</p>
+      {game === "all" && (
+        <ul>{dial.map((id) => {
+          const points = row.parts[id];
+          const share = range === "today" ? points ?? 0 : (100 * (points ?? 0)) / Math.max(1, ...Object.values(row.parts));
+          return <li key={id} class={`game-${id}`}><Icon name={id} size={22} /><span>{GAME_NAMES[id]}</span><i><i style={{ width: `${share}%` }} /></i><b>{points ?? (range === "today" ? r.notYet : 0)}</b></li>;
+        })}</ul>
+      )}
+      <button class="big" onClick={() => dialog.current?.close()}>{t.done}</button>
+      {store.ranking.status === "on" && !mine && <button class="quiet" disabled={done} onClick={() => report(row.id).then(() => setDone(true), () => {})}>{done ? r.reported : r.report}</button>}
+      {group?.owner && !mine && <button class="quiet" onClick={() => leaveGroup(group.id, row.id).then(() => { dialog.current?.close(); onRemoved(); }, () => {})}>{t.groups.remove}</button>}
+    </dialog>
   );
 }

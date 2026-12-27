@@ -1,6 +1,6 @@
 import "@fontsource-variable/gabarito";
 import { Component, render, type ComponentChildren } from "preact";
-import { useEffect } from "preact/hooks";
+import { useLayoutEffect } from "preact/hooks";
 import { APP_NAME } from "./config/app";
 import { calm, watchMotion } from "./core/motion";
 import { loadOptions, watchLogin } from "./core/account";
@@ -19,6 +19,8 @@ import { Account } from "./screens/Account";
 import { SavePrompt } from "./screens/SavePrompt";
 import { Ranking } from "./screens/Ranking";
 import { Credits, Settings } from "./screens/Settings";
+import { Icon } from "./ui/Icon";
+import { setUpTravel } from "./core/travel";
 import "./styles.css";
 
 document.title = APP_NAME;
@@ -42,7 +44,8 @@ function Root() {
   const { ready, route, settings } = useStore();
   const systemDark = matchMedia("(prefers-color-scheme: dark)");
 
-  useEffect(() => {
+  // Before painting, so a transition sees the right colors.
+  useLayoutEffect(() => {
     const apply = () => {
       const dark = settings.theme === "dark" || (settings.theme === "system" && systemDark.matches);
       document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -73,7 +76,7 @@ function Root() {
       <SavePrompt />
       <nav class="tabs">
         {(["home", "infinite", "ranking", "settings"] as const).map((name) => (
-          <button key={name} aria-current={route.name === name ? "page" : undefined} onClick={() => openTab(name)}>{t.nav[name]}</button>
+          <button key={name} aria-current={route.name === name ? "page" : undefined} onClick={() => openTab(name)}><span class="tab-icon"><Icon name={name} /></span>{t.nav[name]}</button>
         ))}
       </nav>
     </>
@@ -95,6 +98,7 @@ start().then(() => {
 });
 watchMotion(touch);
 listenToBackButton();
+setUpTravel();
 setUpWeb();
 watchUpdates();
 setInterval(checkDay, 5_000);

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { pointsFor } from "../../../shared/ranking";
 import { msToMidnight, type Day } from "../../../shared/days";
 import { APP_NAME, GAME_NAMES, type GameId } from "../config/app";
 import { needsHomeScreen } from "../core/device";
@@ -21,6 +22,7 @@ export function Home() {
   const doneCount = games.filter((g) => getPlay(today, g.id)?.status === "done").length;
   const allDone = doneCount === games.length;
   const next = nextGame();
+  const points = games.reduce((sum, g) => sum + pointsFor(g.id, getPlay(today, g.id)?.score ?? 0), 0);
   const { days, full } = currentStreak();
 
   return (
@@ -32,7 +34,7 @@ export function Home() {
         </div>
         {days > 0 && (
           <button class="streak" aria-label={`${t.home.streakLabel(days, full)} ${t.badges.title}`} onClick={() => go({ name: "badges" })}>
-            {full && <Icon name="star" size={16} />}
+            <Icon name={full ? "star" : "flame"} size={18} />
             {t.home.streak(days)}
           </button>
         )}
@@ -44,7 +46,8 @@ export function Home() {
       <div class="dial-area">
         <div class="dial">
           {dial.map((id) => <Quarter key={id} id={id} />)}
-          <div class="hub"><strong>{doneCount}/{games.length}</strong><span>{t.home.done}</span></div>
+          <Hand to={allDone ? null : (next?.id ?? null)} />
+          <div class={`hub ${allDone ? "all" : ""}`}><strong>{allDone ? points : `${doneCount}/${games.length}`}</strong><span>{allDone ? t.home.points : t.home.done}</span></div>
         </div>
       </div>
 
@@ -71,6 +74,23 @@ export function Home() {
       </div>
     </main>
   );
+}
+
+const ANGLES: Record<GameId, number> = { "on-this-day": -45, "deep-cut": 45, solitaire: 135, five: 225 };
+let pointed = -45;
+
+/** The hand of the dial points at the game that is up next, and swings there when you come back. */
+function Hand({ to }: { to: GameId | null }) {
+  const [angle, setAngle] = useState(pointed);
+  useEffect(() => {
+    if (!to) return;
+    // The short way around.
+    const turn = ((ANGLES[to] - pointed + 540) % 360) - 180;
+    pointed += turn;
+    const timer = setTimeout(() => setAngle(pointed), 260);
+    return () => clearTimeout(timer);
+  }, [to]);
+  return <i class={`hand ${to ? "" : "rests"}`} style={{ "--angle": `${angle}deg` }} aria-hidden="true" />;
 }
 
 /** Your day as a message, without answers. */

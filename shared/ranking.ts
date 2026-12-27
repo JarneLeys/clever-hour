@@ -13,7 +13,8 @@ export function pointsFor(game: RankedGame, score: number): number {
     case "on-this-day":
       return score;
     case "deep-cut":
-      return Math.round(score / 7);
+      // Points come fast at first: 100 gives 50, 300 gives 80, 500 or more gives 100.
+      return Math.min(100, Math.round(score <= 100 ? score / 2 : score <= 300 ? 50 + ((score - 100) * 3) / 20 : 80 + (score - 300) / 10));
     case "five":
       // Solved in 1 gives 100, in 6 gives 50.
       return score ? 40 + score * 10 : 0;

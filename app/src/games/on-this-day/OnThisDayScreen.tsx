@@ -1,10 +1,11 @@
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { FIRST_YEAR, sourceUrl, storyFor, yearScore, type Story } from "../../../../shared/on-this-day";
 import { GAME_NAMES } from "../../config/app";
 import { buzz } from "../../core/device";
 import { getPlay, putState } from "../../core/store";
 import { t } from "../../i18n/en";
 import { GameBar, NextButton } from "../../ui/Game";
+import { Rolling } from "../../ui/Rolling";
 import type { GameScreenProps } from "../types";
 import type { OnThisDayState } from ".";
 import "./on-this-day.css";
@@ -20,7 +21,10 @@ export function OnThisDayScreen({ date, round }: GameScreenProps) {
     .split(" ");
   const off = saved ? Math.abs(saved.guess - story.y) : 0;
 
+  /** The year only rolls right after the guess, not when coming back. */
+  const fresh = useRef(false);
   const lock = () => {
+    fresh.current = true;
     const state = { guess: year } satisfies OnThisDayState;
     if (round) round.put(state);
     else putState(date, "on-this-day", state);
@@ -37,7 +41,7 @@ export function OnThisDayScreen({ date, round }: GameScreenProps) {
           {saved && (
             <div class="reveal" role="status">
               <div class="won">
-                <strong class="year">{story.y}</strong>
+                <strong class="year"><Rolling from={fresh.current ? saved.guess : story.y} to={story.y} /></strong>
                 <span class="points">{t.points(yearScore(saved.guess, story.y))}</span>
               </div>
               <p>

@@ -1,16 +1,14 @@
 import { useEffect } from "preact/hooks";
 import { BADGES } from "../core/badges";
-import { back, store, touch } from "../core/store";
+import { store, touch } from "../core/store";
 import { t } from "../i18n/en";
 import { Icon } from "../ui/Icon";
+import { Page } from "../ui/Page";
 
 export function Badges() {
   const earned = BADGES.filter((b) => store.badges[b.id]).length;
   return (
-    <main class="page">
-      <button class="round" aria-label={t.back} onClick={back}><Icon name="back" /></button>
-      <h1>{t.badges.title}</h1>
-      <p>{t.badges.count(earned, BADGES.length)}</p>
+    <Page title={t.badges.title} onTop aside={<span class="tally">{t.badges.count(earned, BADGES.length)}</span>}>
       <ul class="badges">
         {BADGES.map(({ id, icon, game }) => {
           const [name, how] = t.badges.list[id];
@@ -24,7 +22,7 @@ export function Badges() {
           );
         })}
       </ul>
-    </main>
+    </Page>
   );
 }
 

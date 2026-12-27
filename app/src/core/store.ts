@@ -199,6 +199,11 @@ export function markHelpSeen(gameId: GameId) {
   changed();
 }
 
+type Traveler = (to: Route, back: boolean, update: () => void) => void;
+let travel: Traveler = (_to, _back, update) => update();
+/** Lets the screens animate; see travel.ts. */
+export const setTraveler = (traveler: Traveler) => void (travel = traveler);
+
 const show = (route: Route) => {
   store.route = route;
   saveMeta("open", route.name === "game" ? { date: route.date, gameId: route.gameId } : null);
@@ -208,13 +213,13 @@ const show = (route: Route) => {
 
 export function go(route: Route) {
   history.pushState(route, "");
-  show(route);
+  travel(route, false, () => show(route));
 }
 
 /** From one game straight to the next, so that "back" still leads home. */
 export function goNext(route: Route) {
   history.replaceState(route, "");
-  show(route);
+  travel(route, false, () => show(route));
 }
 
 /** The game to offer next today: one in progress first, then a new one. */
@@ -226,4 +231,9 @@ export function nextGame() {
 
 export const back = () => history.back();
 
-addEventListener("popstate", (event) => show((event.state as Route) ?? { name: "home" }));
+addEventListener("popstate", (event) => {
+  const route = (event.state as Route) ?? { name: "home" };
+  // Swiping back on an iPhone already shows the way back.
+  if ((event as { hasUAVisualTransition?: boolean }).hasUAVisualTransition) show(route);
+  else travel(route, true, () => show(route));
+});

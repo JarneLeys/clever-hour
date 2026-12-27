@@ -3,9 +3,10 @@ import { GROUP_NAME_MAX, showCode, type Group } from "../../../shared/ranking";
 import { inviteLink, joinGroup, leaveGroup, loadGroups, lookUp, makeGroup } from "../core/groups";
 import { messageOf } from "../core/ranking";
 import { share } from "../core/share";
-import { back, go, goNext, remember, store } from "../core/store";
+import { go, goNext, remember, store } from "../core/store";
 import { t } from "../i18n/en";
 import { Icon } from "../ui/Icon";
+import { Page } from "../ui/Page";
 import { OneField } from "../ui/OneField";
 
 const g = t.groups;
@@ -17,9 +18,7 @@ export function Groups() {
   const [adding, setAdding] = useState<"make" | "join" | null>(null);
   useEffect(() => void loadGroups(), []);
   return (
-    <main class="page groups">
-      <button class="round" aria-label={t.back} onClick={back}><Icon name="back" /></button>
-      <h1>{g.title}</h1>
+    <Page title={g.title} kind="groups" onTop>
       {invite && api && <Invite code={invite} on={on} />}
       {!api ? <p>{t.ranking.noServer}</p> : !on ? (
         !invite && <><p>{g.text}</p><button class="big" onClick={() => go({ name: "account" })}>{t.account.joinTitle}</button></>
@@ -33,7 +32,7 @@ export function Groups() {
           {adding !== "join" && <button class="quiet" onClick={() => setAdding("join")}>{g.haveCode}</button>}
         </>
       )}
-    </main>
+    </Page>
   );
 }
 

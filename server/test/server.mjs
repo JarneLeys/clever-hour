@@ -88,7 +88,8 @@ try {
   check("solved Solitaire", r.standings?.solitaire?.rank === 1, JSON.stringify(r).slice(0, 200));
 
   let b = await call("GET", `/board?game=all&range=today&day=${dayAt(0)}`, null, ann);
-  const cut = (n) => Math.round(prompts.slice(0, n).reduce((sum, p) => sum + [10, 25, 40, 60, 80, 100][p.a.at(-1)[1] - 1], 0) / 7);
+  const curve = (x) => Math.min(100, Math.round(x <= 100 ? x / 2 : x <= 300 ? 50 + ((x - 100) * 3) / 20 : 80 + (x - 300) / 10));
+  const cut = (n) => curve(prompts.slice(0, n).reduce((sum, p) => sum + [10, 25, 40, 60, 80, 100][p.a.at(-1)[1] - 1], 0));
   const cost = solved.filter((m) => m !== "u").length;
   const cards = Math.max(50, 100 - Math.ceil(Math.max(0, cost - 100) / 2));
   check("all games: the points added up", b.rows[0].name === "Bob B." && b.rows[0].points === 80 + 100 + cut(7) + cards && b.me.points === 80 + cut(1) && b.rows[0].parts.solitaire === cards && b.rows[2].points === 0, JSON.stringify(b));

@@ -8,13 +8,13 @@ import { ordinal } from "../core/words";
 import { dial, gameById } from "../games/registry";
 import { t } from "../i18n/en";
 import { Icon } from "../ui/Icon";
+import { Page } from "../ui/Page";
 
 const n = t.infinite;
 
 export function Infinite() {
   return (
-    <main class="page infinite">
-      <h1>{n.title}</h1>
+    <Page title={n.title} kind="infinite">
       <p>{n.text}</p>
       {dial.map((id) => {
         const run = store.runs[id];
@@ -22,16 +22,15 @@ export function Infinite() {
         const busy = now && !now.over && (now.count > 0 || run.live !== undefined || run.rounds.length > 0);
         const best = store.best[id];
         return (
-          <button key={id} class={`run-card game-${id}`} onClick={() => { startRun(id); go({ name: "run", gameId: id }); }}>
-            <Icon name={id} size={34} />
-            <span class="about"><b>{GAME_NAMES[id]}</b><span>{n.rules[id]}</span></span>
-            <span class="best">{best ? <><b>{best.points}</b><small>{n.best}</small></> : null}</span>
-            <span class="go">{busy ? n.resume(now.points) : n.play}</span>
+          <button key={id} class={`run-card game-${id} ${busy ? "busy" : ""}`} onClick={() => { startRun(id); go({ name: "run", gameId: id }); }}>
+            <Icon name={id} size={32} />
+            <span class="about"><b>{GAME_NAMES[id]}</b><span>{busy ? n.resume(now.points) : n.rules[id]}</span></span>
+            {best && <span class="best"><b>{best.points}</b><small>{n.best}</small></span>}
           </button>
         );
       })}
       <button class="quiet" onClick={() => go({ name: "ranking", range: "endless" })}>{n.board}</button>
-    </main>
+    </Page>
   );
 }
 

@@ -6,6 +6,7 @@ import { messageOf } from "../core/ranking";
 import { back, setRanking, store } from "../core/store";
 import { t } from "../i18n/en";
 import { Icon } from "../ui/Icon";
+import { Face, Page } from "../ui/Page";
 import { OneField } from "../ui/OneField";
 
 const a = t.account;
@@ -13,15 +14,16 @@ const a = t.account;
 export function Account() {
   const { ranking, api } = store;
   useEffect(() => void (loadOptions(), refreshAccount()), []);
+  const on = ranking.status === "on";
+  const title = pending.needsName ? a.pickTitle : on ? ranking.name : api ? a.joinTitle : a.title;
   return (
-    <main class="page account">
-      <button class="round" aria-label={t.back} onClick={back}><Icon name="back" /></button>
-      {!api ? <><h1>{a.title}</h1><p>{t.ranking.noServer}</p></>
+    <Page title={pending.busy ? a.title : title} kind="account" onTop aside={on && !pending.busy && <Face id={ranking.id} name={ranking.name} />}>
+      {!api ? <p>{t.ranking.noServer}</p>
         : pending.busy ? <p class="wait" role="status">{a.busy}</p>
-        : pending.needsName ? <><h1>{a.pickTitle}</h1><p>{a.pickText}</p><OneField label={a.name} button={a.join} max={NAME_MAX} onSave={(name) => finishGoogle(name)} /><Stored /></>
-        : ranking.status === "on" ? <Player name={ranking.name} logins={ranking.logins ?? []} code={ranking.code} />
+        : pending.needsName ? <><p>{a.pickText}</p><OneField label={a.name} button={a.join} max={NAME_MAX} onSave={(name) => finishGoogle(name)} /><Stored /></>
+        : on ? <Player name={ranking.name} logins={ranking.logins ?? []} code={ranking.code} />
         : <Welcome />}
-    </main>
+    </Page>
   );
 }
 
@@ -43,7 +45,6 @@ function Welcome() {
   const [coded, setCoded] = useState(false);
   return (
     <>
-      <h1>{a.joinTitle}</h1>
       <p>{a.joinText}</p>
       {pending.problem && <p class="problem" role="alert">{messageOf({ code: pending.problem })}</p>}
       {hasGoogle() && <><GoogleButton text={a.google} /><p class="or"><span>{a.or}</span></p></>}
@@ -69,16 +70,15 @@ function Player({ name, logins, code }: { name: string; logins: string[]; code?:
   };
   return (
     <>
-      <div class="who-am-i"><span class="face-letter" aria-hidden="true">{[...name][0].toUpperCase()}</span><h1>{name}</h1></div>
       {pending.welcome && <p class="good" role="status">{a.welcome}</p>}
       {pending.problem && <p class="problem" role="alert">{messageOf({ code: pending.problem })}</p>}
       {editing
         ? <OneField label={a.name} start={name} button={a.save} max={NAME_MAX} onSave={async (next) => { await rename(next); setEditing(false); }} />
-        : <button class="line-item" onClick={() => setEditing(true)}>{a.rename}</button>}
+        : <button class="second" onClick={() => setEditing(true)}>{a.rename}</button>}
 
       <h2>{a.keepTitle}</h2>
       <p>{safe ? a.keepSafe : a.keepText}</p>
-      {logins.includes("google") ? <p class="line-item">{a.googleOn}<span class="tick">✓</span></p> : hasGoogle() && <GoogleButton text={a.googleLink} />}
+      {logins.includes("google") ? <p class="line-item"><span>{a.googleOn}</span><Icon name="check" /></p> : hasGoogle() && <GoogleButton text={a.googleLink} />}
       {code
         ? (
           <div class="code">
@@ -87,7 +87,7 @@ function Player({ name, logins, code }: { name: string; logins: string[]; code?:
             <button class="big" onClick={() => navigator.clipboard.writeText(code).then(() => setCopied(true), () => {})}>{copied ? a.copied : a.copy}</button>
           </div>
         )
-        : <button class="line-item" onClick={() => run(makeCode)}>{logins.includes("code") ? a.newCode : a.makeCode}</button>}
+        : <button class="second" onClick={() => run(makeCode)}>{logins.includes("code") ? a.newCode : a.makeCode}</button>}
       {logins.includes("code") && !code && <p class="small">{a.codeElsewhere}</p>}
 
       {problem && <p class="problem" role="alert">{problem}</p>}
