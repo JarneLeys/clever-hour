@@ -10,7 +10,7 @@ import { Page } from "../ui/Page";
 import { OneField } from "../ui/OneField";
 
 const g = t.groups;
-const toBoard = () => goNext({ name: "ranking" });
+const toBoard = () => goNext({ name: "ranking", board: "group" });
 
 export function Groups() {
   const { groups, ranking, invite, api } = store;

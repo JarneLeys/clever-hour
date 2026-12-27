@@ -59,7 +59,7 @@ async function restore() {
     storePlay({ date: day, gameId, state, status: "done", score: game.score(puzzle, state), mode: "daily", updatedAt: at, sent: true, standing: getPlay(day, gameId)?.standing });
   }
   for (const { game, points, rounds } of endless) {
-    if (points > (store.best[game as GameId]?.points ?? 0)) remember("best", { ...store.best, [game]: { points, count: rounds, sent: true } });
+    if (points > (store.best[game as GameId]?.points ?? 0)) remember("best", { ...store.best, [game]: { points, count: rounds } });
   }
   checkBadges(allPlays());
 }
@@ -116,7 +116,8 @@ function forgetGroups() {
 export async function deleteAccount() {
   await call("DELETE", "/me");
   for (const play of allPlays()) if (play.sent || play.standing) storePlay({ ...play, sent: undefined, standing: undefined });
-  remember("best", Object.fromEntries(Object.entries(store.best).map(([id, best]) => [id, { ...best, sent: undefined, rank: undefined }])));
+  remember("best", Object.fromEntries(Object.entries(store.best).map(([id, best]) => [id, { points: best.points, count: best.count }])));
+  remember("dayBest", store.dayBest.map((b) => ({ ...b, sent: undefined })));
   forgetGroups();
   setRanking({ status: "off" });
 }

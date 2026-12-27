@@ -1,5 +1,5 @@
 import { t } from "../i18n/en";
-import { isActiveDay, type Board, type Range, type Standing } from "../../../shared/ranking";
+import { isActiveDay, type Board, type Mode, type Range, type Standing } from "../../../shared/ranking";
 import { localDay, type Day } from "../../../shared/days";
 import type { GameId } from "../config/app";
 import { gameById } from "../games/registry";
@@ -36,8 +36,8 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
 }
 
 export const report = (id: number) => call("POST", "/reports", { id });
-export const loadBoard = (game: GameId | "all", range: Range, group: number | null) =>
-  call<Board>("GET", `/board?game=${game}&range=${range}&day=${localDay(new Date())}${group === null ? "" : `&group=${group}`}`);
+export const loadBoard = (mode: Mode, game: GameId | "all", range: Range, group: number | null) =>
+  call<Board>("GET", `/board?mode=${mode}&game=${game}&range=${range}&day=${localDay(new Date())}${group === null ? "" : `&group=${group}`}`);
 
 interface Places { standings: Record<string, Standing>; overall: { rank: number; players: number } | null }
 

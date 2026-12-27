@@ -178,6 +178,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* Ranking */
 .me-pill { max-width: 52%; min-height: 48px; padding: 4px 16px 4px 6px; display: flex; align-items: center; gap: 8px; border-radius: 24px; background: var(--card); font-weight: 700; }
 .me-pill.join { padding: 4px 24px; background: var(--ink); color: var(--ground); font-weight: 800; }
+.head .choice { background: var(--card); }
+.head .choice span { height: 46px; font-size: 18px; }
+.explains { margin-top: -2px; text-align: center; font-size: 16px; color: var(--soft); }
+.empty .big { margin-top: 18px; }
+.empty svg { margin: 0 auto 12px; }
 .scopes { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }
 .scopes::-webkit-scrollbar { display: none; }
 .scopes button { flex: none; min-height: 44px; padding: 0 16px; display: flex; align-items: center; gap: 7px; border: 2.5px solid var(--ink); border-radius: 22px; font-size: 16px; font-weight: 700; white-space: nowrap; transition: background .2s, color .2s; }

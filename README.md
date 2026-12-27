@@ -57,7 +57,7 @@ To hide a suspicious player: `npx wrangler d1 execute DB --remote --command "UPD
 
 ## Infinite mode, groups and badges
 
-- `shared/endless.ts` picks the puzzles of a run from a seed and plays runs again on the server. Puzzles that the daily set needs soon are left out. Only the best run per game is stored; it never counts for the daily ranking.
+- `shared/endless.ts` picks the puzzles of a run from a seed and plays runs again on the server. Puzzles that the daily set needs soon are left out. The best run per game and day is stored; it never counts for the daily ranking.
 - Groups live in `server/src/groups.ts`. Invite links open `site/join.html`, which opens the app or shows the code.
 - Badges are worked out on the device (`app/src/core/badges.ts`). To add one: a line there and its text in `en.ts`.
 

@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { endlessPuzzle, runResult, type Run, type RunResult } from "../../../shared/endless";
 import { isOver } from "../../../shared/five";
+import type { Day } from "../../../shared/days";
 import type { GameId } from "../config/app";
 import { gameById } from "../games/registry";
 import { checkBadges } from "./badges";
@@ -16,11 +17,19 @@ export interface LiveRun extends Run {
 export interface Best {
   points: number;
   count: number;
-  /** Proof for the server; missing when the score came from another device. */
-  run?: Run;
-  sent?: boolean;
   rank?: number;
   players?: number;
+  /** Older versions kept the proof here. */
+  run?: Run;
+  sent?: boolean;
+}
+/** The best run of one day, with the proof for the server. */
+export interface DayBest {
+  game: GameId;
+  day: Day;
+  points: number;
+  run: Run;
+  sent?: boolean;
 }
 
 /** What a game screen needs to play one round of a run instead of the puzzle of the day. */
@@ -82,8 +91,13 @@ export function putRound(id: GameId, at: { seed: number; index: number }, state:
   const next = { ...run, live: state };
   setRun(id, next);
   const { points, count } = resultOf(id, next);
-  if (points <= (store.best[id]?.points ?? 0)) return;
-  remember("best", { ...store.best, [id]: { points, count, run: { seed: run.seed, day: run.day, rounds: roundsOf(id, next) } } });
+  const { today } = store;
+  const mine = store.dayBest.find((b) => b.game === id && b.day === today);
+  if (points <= (mine?.points ?? 0)) return;
+  const record: DayBest = { game: id, day: today, points, run: { seed: run.seed, day: run.day, rounds: roundsOf(id, next) } };
+  // Days that are sent and over are no longer needed here.
+  remember("dayBest", [...store.dayBest.filter((b) => b !== mine && (!b.sent || b.day === today)), record]);
+  if (points > (store.best[id]?.points ?? 0)) remember("best", { ...store.best, [id]: { points, count } });
   checkBadges([]);
   void sendBest();
 }
@@ -100,16 +114,21 @@ export async function sendBest() {
   if (busy || !store.api || store.ranking.status !== "on") return;
   busy = true;
   try {
-    for (const [id, best] of Object.entries(store.best) as [GameId, Best][]) {
-      if (best.sent || !best.run) continue;
-      const keep = (change: Partial<Best>) => store.best[id]?.points === best.points && remember("best", { ...store.best, [id]: { ...best, ...change } });
+    // Records from before the boards per day.
+    const old = (Object.entries(store.best) as [GameId, Best][]).filter(([id, b]) => b.run && !b.sent && !store.dayBest.some((d) => d.game === id && d.points >= b.points));
+    if (old.length) remember("dayBest", [...store.dayBest, ...old.map(([game, b]) => ({ game, day: store.today, points: b.points, run: b.run! }))]);
+    for (const best of store.dayBest) {
+      if (best.sent) continue;
+      const done = () => remember("dayBest", store.dayBest.map((b) => (b === best ? { ...b, sent: true } : b)));
       try {
-        const { rank, players } = await call<{ rank: number; players: number }>("POST", "/endless", { game: id, ...best.run });
-        keep({ sent: true, rank, players });
+        const { rank, players } = await call<{ rank: number; players: number }>("POST", "/endless", { game: best.game, on: best.day, ...best.run });
+        done();
+        const ever = store.best[best.game];
+        if (ever) remember("best", { ...store.best, [best.game]: { points: ever.points, count: ever.count, rank, players } });
       } catch (error) {
         const { status } = error as ApiError;
         if (status !== 400 && status !== 422) break;
-        keep({ sent: true });
+        done();
       }
     }
   } finally {

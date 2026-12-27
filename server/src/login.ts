@@ -58,10 +58,10 @@ export async function merge(db: D1Database, from: number, into: number) {
        WHERE excluded.received_at < results.received_at`,
     ).bind(from, into),
     db.prepare(
-      `INSERT INTO endless (player_id, game, points, rounds, proof, received_at)
-       SELECT ?2, game, points, rounds, proof, received_at FROM endless WHERE player_id = ?1
+      `INSERT INTO runs (player_id, game, day, points, rounds, proof, received_at)
+       SELECT ?2, game, day, points, rounds, proof, received_at FROM runs WHERE player_id = ?1
        ON CONFLICT DO UPDATE SET points = excluded.points, rounds = excluded.rounds, proof = excluded.proof, received_at = excluded.received_at
-       WHERE excluded.points > endless.points`,
+       WHERE excluded.points > runs.points`,
     ).bind(from, into),
     db.prepare(`UPDATE OR IGNORE members SET player_id = ?2 WHERE player_id = ?1`).bind(from, into),
     db.prepare(`UPDATE friend_groups SET owner_id = ?2 WHERE owner_id = ?1`).bind(from, into),
@@ -76,7 +76,7 @@ export async function merge(db: D1Database, from: number, into: number) {
 export const forget = (db: D1Database, player: number) => [
   ...leave(db, player, null),
   ...[
-    "DELETE FROM endless WHERE player_id = ?1",
+    "DELETE FROM runs WHERE player_id = ?1",
     "DELETE FROM results WHERE player_id = ?1",
     "DELETE FROM reports WHERE player_id = ?1 OR reporter_id = ?1",
     "DELETE FROM sessions WHERE player_id = ?1",

@@ -29,7 +29,7 @@ export function Infinite() {
           </button>
         );
       })}
-      <button class="quiet" onClick={() => go({ name: "ranking", range: "endless" })}>{n.board}</button>
+      <button class="quiet" onClick={() => go({ name: "ranking", board: "infinite" })}>{n.board}</button>
     </Page>
   );
 }

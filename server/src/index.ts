@@ -1,7 +1,7 @@
 import { FIRST_DAY, type Day } from "../../shared/days";
 import { rankedOn, RANKED, type RankedGame } from "../../shared/games";
 import { MAX_ROUNDS, runResult } from "../../shared/endless";
-import { cleanCode, GROUP_MEMBERS, GROUP_NAME_MAX, GROUPS_PER_PLAYER, isActiveDay, pointsFor, type Range } from "../../shared/ranking";
+import { cleanCode, GROUP_MEMBERS, GROUP_NAME_MAX, GROUPS_PER_PLAYER, isActiveDay, pointsFor, type Mode, type Range } from "../../shared/ranking";
 import { board, clearCache, standings } from "./board";
 import { scoreOf, warmUp } from "./check";
 import { groupsOf, isMember, leave, newGroupCode } from "./groups";
@@ -76,7 +76,7 @@ async function profile(db: D1Database, id: number) {
 
 /** My place in each game of a day, and over all games. */
 async function placesOf(db: D1Database, day: Day, me: number, now: number) {
-  const [games, all] = await Promise.all([standings(db, day, me), board(db, "all", "today", day, me, now)]);
+  const [games, all] = await Promise.all([standings(db, day, me), board(db, "daily", "all", "today", day, me, now)]);
   return { standings: games, overall: all.me && { rank: all.me.rank, players: all.players, points: all.me.points } };
 }
 
@@ -103,13 +103,16 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (path === "GET /v1/board") {
     const game = url.searchParams.get("game") ?? "all";
-    const range = url.searchParams.get("range") ?? "today";
+    // Apps before 0.1.23 ask for range=endless: the best runs ever.
+    const old = url.searchParams.get("range") === "endless";
+    const range = old ? "all" : (url.searchParams.get("range") ?? "today");
+    const mode: Mode = old || url.searchParams.get("mode") === "infinite" ? "infinite" : "daily";
     const day = dayOf(url.searchParams.get("day"));
-    if (!(game === "all" || game in RANKED) || !["today", "week", "all", "endless"].includes(range) || (range === "endless" && game === "all")) throw new Refused(400, "bad-board");
+    if (!(game === "all" || game in RANKED) || !["today", "week", "all"].includes(range) || (mode === "infinite" && game === "all")) throw new Refused(400, "bad-board");
     if (!isActiveDay(day, now)) throw new Refused(400, "bad-day");
     const group = url.searchParams.has("group") ? Number(url.searchParams.get("group")) : null;
     if (group !== null && (me === null || !Number.isInteger(group) || !(await isMember(env.DB, group, me)))) throw new Refused(403, "not-a-member");
-    return reply(await board(env.DB, game as RankedGame | "all", range as Range, day, me, now, group));
+    return reply(await board(env.DB, mode, game as RankedGame | "all", range as Range, day, me, now, group));
   }
   if (path === "GET /v1/invite") {
     // Only the name and the size: who is in the group is for members.
@@ -175,22 +178,23 @@ async function route(request: Request, env: Env): Promise<Response> {
       return reply({ id: group.id, groups: await groupsOf(env.DB, me) });
     }
     case "POST /v1/endless": {
-      const { game, seed, day, rounds } = await bodyOf(request, 900_000);
+      const { game, seed, day, rounds, on } = await bodyOf(request, 900_000);
       if (typeof game !== "string" || !(game in RANKED) || !Number.isInteger(seed) || !Array.isArray(rounds) || !rounds.length || rounds.length > MAX_ROUNDS[game as RankedGame]) throw new Refused(400, "bad-run");
       // A run can take weeks, but it cannot start tomorrow.
       if (dayOf(day) < FIRST_DAY || (Date.parse(`${day}T00:00:00Z`) - 14 * 3_600_000 > now)) throw new Refused(400, "bad-day");
+      // The day this score was reached. It may arrive later, when the player was offline.
+      const reached = on === undefined ? new Date(now).toISOString().slice(0, 10) : dayOf(on);
+      if (reached < (day as Day) || Date.parse(`${reached}T00:00:00Z`) - 14 * 3_600_000 > now) throw new Refused(400, "bad-day");
       const run = { seed: seed as number, day: day as Day, rounds };
       const result = runResult(game as RankedGame, run);
       if (!result) throw new Refused(422, "impossible");
       const { meta } = await env.DB.prepare(
-        `INSERT INTO endless (player_id, game, points, rounds, proof, received_at) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT DO UPDATE SET points = excluded.points, rounds = excluded.rounds, proof = excluded.proof, received_at = excluded.received_at WHERE excluded.points > endless.points`,
-      ).bind(me, game, result.points, result.count, JSON.stringify(run), now).run();
+        `INSERT INTO runs (player_id, game, day, points, rounds, proof, received_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT DO UPDATE SET points = excluded.points, rounds = excluded.rounds, proof = excluded.proof, received_at = excluded.received_at WHERE excluded.points > runs.points`,
+      ).bind(me, game, reached, result.points, result.count, JSON.stringify(run), now).run();
       if (meta.changes) clearCache();
-      const { rank, players } = (await env.DB.prepare(
-        `SELECT 1 + SUM(e.points > (SELECT points FROM endless WHERE player_id = ?1 AND game = ?2)) AS rank, COUNT(*) AS players
-         FROM endless e JOIN players p ON p.id = e.player_id AND (p.hidden = 0 OR p.id = ?1) WHERE e.game = ?2`,
-      ).bind(me, game).first<{ rank: number; players: number }>())!;
+      const ever = await board(env.DB, "infinite", game as RankedGame, "all", new Date(now + 14 * 3_600_000).toISOString().slice(0, 10), me, now);
+      const { rank, players } = { rank: ever.me?.rank ?? 1, players: ever.players };
       return reply({ points: result.points, rank, players });
     }
     case "POST /v1/results": {
@@ -221,7 +225,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     case "GET /v1/me/results": {
       // For a new device: everything this player finished, newest first.
       const { results } = await env.DB.prepare(`SELECT day, game, proof, received_at AS at FROM results WHERE player_id = ? ORDER BY day DESC LIMIT 1600`).bind(me).all<{ day: string; game: string; proof: string; at: number }>();
-      const best = await env.DB.prepare(`SELECT game, points, rounds FROM endless WHERE player_id = ?`).bind(me).all<{ game: string; points: number; rounds: number }>();
+      const best = await env.DB.prepare(`SELECT game, MAX(points) AS points, rounds FROM runs WHERE player_id = ? GROUP BY game`).bind(me).all<{ game: string; points: number; rounds: number }>();
       return reply({ results: results.map((r) => ({ ...r, proof: JSON.parse(r.proof) })), endless: best.results });
     }
     case "POST /v1/me/code":

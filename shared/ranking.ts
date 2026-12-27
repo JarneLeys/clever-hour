@@ -2,8 +2,9 @@ import { addDays, FIRST_DAY, type Day } from "./days";
 import type { RankedGame } from "./games";
 import { solitaireCost } from "./solitaire";
 
-/** "endless" is the best run of Infinite mode, per game. */
-export type Range = "today" | "week" | "all" | "endless";
+export type Range = "today" | "week" | "all";
+/** Daily adds up points; Infinite takes the best single run. */
+export type Mode = "daily" | "infinite";
 /** Results that were made offline may arrive until 48 hours after the day has ended in UTC. */
 export const LATE_HOURS = 48;
 

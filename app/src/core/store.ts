@@ -9,7 +9,7 @@ import { openDb, saveMeta, savePlay, type Meta, type Play, type Ranking, type Se
 export type Route =
   | { name: "home" }
   | { name: "game"; gameId: GameId; date: Day }
-  | { name: "ranking"; range?: "endless" }
+  | { name: "ranking"; board?: "daily" | "infinite" | "group" }
   | { name: "account" }
   | { name: "infinite" }
   | { name: "run"; gameId: GameId }
@@ -42,6 +42,7 @@ export const store = {
   saveAsked: 0,
   runs: {} as Meta["runs"],
   best: {} as Meta["best"],
+  dayBest: [] as Meta["dayBest"],
   groups: [] as Meta["groups"],
   group: null as Meta["group"],
   invite: null as Meta["invite"],
@@ -82,6 +83,7 @@ export async function start() {
     store.saveAsked = saved.meta.saveAsked ?? 0;
     store.runs = saved.meta.runs ?? {};
     store.best = saved.meta.best ?? {};
+    store.dayBest = saved.meta.dayBest ?? [];
     store.groups = saved.meta.groups ?? [];
     store.group = saved.meta.group ?? null;
     store.invite = saved.meta.invite ?? null;
@@ -138,7 +140,7 @@ export function storePlay(play: Play) {
 }
 export const allPlays = () => [...plays.values()];
 
-type Kept = "runs" | "best" | "groups" | "group" | "invite" | "badges";
+type Kept = "runs" | "best" | "dayBest" | "groups" | "group" | "invite" | "badges";
 /** Changes a value and saves it. */
 export function remember<K extends Kept>(key: K, value: Meta[K]) {
   (store as unknown as Meta)[key] = value;

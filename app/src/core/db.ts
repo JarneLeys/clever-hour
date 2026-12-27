@@ -1,7 +1,7 @@
 import type { Day } from "../../../shared/days";
 import type { Group, Standing } from "../../../shared/ranking";
 import type { BadgeId } from "./badges";
-import type { Best, LiveRun } from "./endless";
+import type { Best, DayBest, LiveRun } from "./endless";
 import type { GameId } from "../config/app";
 
 /** Bump when stored data changes shape, and add a step to `migrate`. Never delete user data there. */
@@ -56,6 +56,8 @@ export interface Meta {
   /** Infinite mode: the run in progress and the best score, per game. */
   runs: Partial<Record<GameId, LiveRun>>;
   best: Partial<Record<GameId, Best>>;
+  /** Best runs per day that still have to reach the server, and those of today. */
+  dayBest: DayBest[];
   groups: Group[];
   /** Group shown in the ranking, or null for everyone. */
   group: number | null;

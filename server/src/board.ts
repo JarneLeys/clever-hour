@@ -1,6 +1,6 @@
 import type { Day } from "../../shared/days";
 import type { RankedGame } from "../../shared/games";
-import { weekStart, type Board, type BoardRow, type Range, type Standing } from "../../shared/ranking";
+import { weekStart, type Board, type BoardRow, type Mode, type Range, type Standing } from "../../shared/ranking";
 
 export const TOP = 100;
 const AROUND = 3;
@@ -10,9 +10,9 @@ const cache = new Map<string, { until: number; rows: Line[] }>();
 export const clearCache = () => cache.clear();
 
 /** Everybody on this board, best first. */
-async function lines(db: D1Database, game: RankedGame | "all", range: Range, today: Day, group: number | null): Promise<Line[]> {
-  if (range === "endless") return endlessLines(db, game as RankedGame, group);
+async function lines(db: D1Database, mode: Mode, game: RankedGame | "all", range: Range, today: Day, group: number | null): Promise<Line[]> {
   const from = range === "today" ? today : range === "week" ? weekStart(today) : "";
+  if (mode === "infinite") return bestRuns(db, game as RankedGame, from, today, group);
   const { results } = await db
     .prepare(
       `SELECT r.player_id AS id, r.game, SUM(r.points) AS points, MAX(r.score) AS score
@@ -39,24 +39,28 @@ async function lines(db: D1Database, game: RankedGame | "all", range: Range, tod
   return rows;
 }
 
-async function endlessLines(db: D1Database, game: RankedGame, group: number | null): Promise<Line[]> {
+/** Best single run of every player in this period. SQLite takes `rounds` from the row with the highest points. */
+async function bestRuns(db: D1Database, game: RankedGame, from: string, to: Day, group: number | null): Promise<Line[]> {
   const { results } = await db
     .prepare(
-      `SELECT e.player_id AS id, e.points, e.rounds AS score, RANK() OVER (ORDER BY e.points DESC) AS rank
-       FROM endless e JOIN players p ON p.id = e.player_id AND p.hidden = 0
-       WHERE e.game = ?1 AND (?2 IS NULL OR e.player_id IN (SELECT player_id FROM members WHERE group_id = ?2))
-       ORDER BY e.points DESC, e.received_at`,
+      `SELECT r.player_id AS id, MAX(r.points) AS points, r.rounds AS score, r.received_at AS at
+       FROM runs r JOIN players p ON p.id = r.player_id AND p.hidden = 0
+       WHERE r.game = ?1 AND r.day >= ?2 AND r.day <= ?3
+         AND (?4 IS NULL OR r.player_id IN (SELECT player_id FROM members WHERE group_id = ?4))
+       GROUP BY r.player_id ORDER BY points DESC, at`,
     )
-    .bind(game, group)
-    .all<Omit<Line, "parts">>();
-  return results.map((r) => ({ ...r, parts: {} }));
+    .bind(game, from, to, group)
+    .all<{ id: number; points: number; score: number }>();
+  const rows: Line[] = results.map(({ id, points, score }) => ({ rank: 0, id, points, score, parts: {} }));
+  rows.forEach((row, i) => (row.rank = i && rows[i - 1].points === row.points ? rows[i - 1].rank : i + 1));
+  return rows;
 }
 
-export async function board(db: D1Database, game: RankedGame | "all", range: Range, today: Day, me: number | null, now: number, group: number | null = null): Promise<Board> {
-  const key = `${game}/${range}/${range === "endless" ? "" : today}/${group ?? ""}`;
+export async function board(db: D1Database, mode: Mode, game: RankedGame | "all", range: Range, today: Day, me: number | null, now: number, group: number | null = null): Promise<Board> {
+  const key = `${mode}/${game}/${range}/${today}/${group ?? ""}`;
   let hit = cache.get(key);
   if (!hit || hit.until < now) {
-    hit = { until: now + (range === "all" ? 60_000 : 10_000), rows: await lines(db, game, range, today, group) };
+    hit = { until: now + (range === "all" ? 60_000 : 10_000), rows: await lines(db, mode, game, range, today, group) };
     if (cache.size > 200) cache.clear();
     cache.set(key, hit);
   }

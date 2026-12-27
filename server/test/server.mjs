@@ -175,6 +175,15 @@ try {
   check("infinite not from the future", (await infinite(ann, "five", { ...run, day: dayAt(9), rounds: [["cigar"]] })).status === 400);
   check("infinite has no board of all games", (await call("GET", `/board?game=all&range=endless&day=${dayAt(5)}`)).status === 400);
 
+  // Infinite per period: the best run counts, runs are not added up.
+  const boardInf = async (range, day) => (await call("GET", `/board?mode=infinite&game=five&range=${range}&day=${dayAt(day)}`)).rows.map((r) => `${r.name} ${r.points}`).join();
+  await infinite(bob, "five", { ...run, rounds: [[word7(0)], [word7(1)], [word7(2)]], on: dayAt(6) });
+  await infinite(ann, "five", { ...run, rounds: [[word7(0)]], on: dayAt(6) });
+  check("infinite today", (await boardInf("today", 5)) === "Ann 190,Bob B. 100" && (await boardInf("today", 6)) === "Bob B. 300,Ann 100", await boardInf("today", 6));
+  check("infinite this week", (await boardInf("week", 6)) === "Bob B. 300,Ann 190" && (await boardInf("week", 5)) === "Ann 190,Bob B. 100");
+  check("infinite all time", (await boardInf("all", 6)) === "Bob B. 300,Ann 190");
+  check("infinite: reached before it started", (await infinite(ann, "five", { ...run, rounds: [[word7(0)]], on: dayAt(4) })).status === 400);
+
   // Groups of friends.
   let g = await call("POST", "/groups", { name: "Family & co" }, ann);
   check("group name refused", g.status === 422);

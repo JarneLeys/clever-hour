@@ -30,7 +30,7 @@ a.plain { color: inherit; font-weight: 700; padding: 10px; }
   <h1 id="name">Join the group</h1>
   <a class="big" id="open" href="play/">Open Clever Hour</a>
   <a class="plain" id="get" href="./?install">I do not have the app yet</a>
-  <div class="code" id="box"><p id="hint">In the app: Ranking, Groups, "I have a group code"</p><strong id="code"></strong></div>
+  <div class="code" id="box"><p id="hint">In the app: Ranking, Group, then "I have a group code"</p><strong id="code"></strong></div>
 </main>
 <script>
 const code = (new URLSearchParams(location.search).get("c") || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 16);
@@ -49,7 +49,7 @@ if (android) {
   }
 } else {
   el("open").href = "play/#join=" + code;
-  if (apple) { el("open").textContent = "Open in the browser"; el("get").textContent = "Put it on my Home Screen first"; el("hint").textContent = 'Already on your Home Screen? Open it there and use this code: Ranking, Groups, "I have a group code"'; }
+  if (apple) { el("open").textContent = "Open in the browser"; el("get").textContent = "Put it on my Home Screen first"; el("hint").textContent = 'Already on your Home Screen? Open it there and use this code: Ranking, Group, then "I have a group code"'; }
   else el("open").textContent = "Play in the browser";
 }
 const api = "{{API}}";
