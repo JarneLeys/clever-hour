@@ -1,17 +1,15 @@
 import type { Day } from "../../shared/days";
 import { rankedOn, RANKED, type RankedGame } from "../../shared/games";
-import { isActiveDay, type Range } from "../../shared/ranking";
-import { board, clearCache, closeDays, standings } from "./board";
+import { isActiveDay, pointsFor, type Range } from "../../shared/ranking";
+import { board, clearCache, standings } from "./board";
 import { scoreOf, warmUp } from "./check";
+import { forget, fromGoogle, hash, hasGoogle, merge, newCode, newSession, playerByCode, readTicket, toGoogle, useTicket, type LoginEnv } from "./login";
 import { checkName } from "./names";
 
 interface Limit { limit(options: { key: string }): Promise<{ success: boolean }> }
-interface Env {
-  DB: D1Database;
+interface Env extends LoginEnv {
   JOIN_LIMIT?: Limit;
   CALL_LIMIT?: Limit;
-  /** Only in the test environment: lets tests choose the time. */
-  TEST?: string;
 }
 
 warmUp();
@@ -27,14 +25,11 @@ class Refused extends Error {
   constructor(public status: number, public code: string) { super(code); }
 }
 
-const hash = async (text: string) =>
-  [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, "0")).join("");
-
 async function playerOf(request: Request, env: Env): Promise<number | null> {
   const token = request.headers.get("authorization")?.match(/^Bearer (\d{1,12})\.([\w-]{20,80})$/);
   if (!token) return null;
-  const row = await env.DB.prepare(`SELECT id FROM players WHERE id = ? AND secret_hash = ?`).bind(Number(token[1]), await hash(token[2])).first<{ id: number }>();
-  return row?.id ?? null;
+  const row = await env.DB.prepare(`SELECT player_id FROM sessions WHERE secret_hash = ?`).bind(await hash(token[2])).first<{ player_id: number }>();
+  return row?.player_id ?? null;
 }
 
 async function bodyOf(request: Request): Promise<Record<string, unknown>> {
@@ -52,11 +47,37 @@ const dayOf = (value: unknown): Day => {
   return value;
 };
 
+/** Checks a nickname and that nobody else has it. */
+async function freeName(db: D1Database, input: unknown, me: number | null): Promise<string> {
+  const name = checkName(input);
+  if (!name) throw new Refused(422, "bad-name");
+  if (await db.prepare(`SELECT 1 FROM players WHERE name = ? COLLATE NOCASE AND id IS NOT ?`).bind(name, me).first()) throw new Refused(409, "name-taken");
+  return name;
+}
+
+async function newPlayer(db: D1Database, name: string, now: number): Promise<number> {
+  const row = await db.prepare(`INSERT INTO players (secret_hash, name, created_at) VALUES ('', ?, ?) RETURNING id`).bind(name, now).first<{ id: number }>();
+  return row!.id;
+}
+
+/** What a device needs to act as this player, and which ways back the player has. */
+async function signIn(db: D1Database, id: number, now: number) {
+  return { secret: await newSession(db, id, now), ...(await profile(db, id)) };
+}
+async function profile(db: D1Database, id: number) {
+  const [player, logins] = await Promise.all([
+    db.prepare(`SELECT name FROM players WHERE id = ?`).bind(id).first<{ name: string }>(),
+    db.prepare(`SELECT provider FROM logins WHERE player_id = ?`).bind(id).all<{ provider: string }>(),
+  ]);
+  return { id, name: player!.name, logins: logins.results.map((l) => l.provider) };
+}
+
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const now = env.TEST && request.headers.get("x-now") ? Number(request.headers.get("x-now")) : Date.now();
   const path = `${request.method} ${url.pathname}`;
   if (path === "GET /v1/health") return reply({ ok: true });
+  if (path === "GET /v1/options") return reply({ google: hasGoogle(env) });
 
   // The address is only used as a key for the limiter and is never stored.
   const caller = request.headers.get("cf-connecting-ip") ?? "local";
@@ -64,12 +85,11 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (path === "POST /v1/players") {
     if (!env.TEST && env.JOIN_LIMIT && !(await env.JOIN_LIMIT.limit({ key: caller })).success) throw new Refused(429, "slow-down");
-    const name = checkName((await bodyOf(request)).name);
-    if (!name) throw new Refused(422, "bad-name");
-    const secret = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
-    const row = await env.DB.prepare(`INSERT INTO players (secret_hash, name, created_at) VALUES (?, ?, ?) RETURNING id`).bind(await hash(secret), name, now).first<{ id: number }>();
-    return reply({ id: row!.id, secret, name }, 201);
+    const name = await freeName(env.DB, (await bodyOf(request)).name, null);
+    return reply(await signIn(env.DB, await newPlayer(env.DB, name, now), now), 201);
   }
+  if (path === "GET /v1/login/google") return toGoogle(url, env, now);
+  if (path === "GET /v1/login/google/back") return fromGoogle(url, env, now);
 
   const me = await playerOf(request, env);
 
@@ -80,6 +100,28 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (!(game === "all" || game in RANKED) || !["today", "week", "all"].includes(range)) throw new Refused(400, "bad-board");
     if (!isActiveDay(day, now)) throw new Refused(400, "bad-day");
     return reply(await board(env.DB, game as RankedGame | "all", range as Range, day, me, now));
+  }
+
+  if (path === "POST /v1/login/code") {
+    if (!env.TEST && env.JOIN_LIMIT && !(await env.JOIN_LIMIT.limit({ key: caller })).success) throw new Refused(429, "slow-down");
+    const player = await playerByCode(env.DB, (await bodyOf(request)).code);
+    if (player === null) throw new Refused(422, "bad-code");
+    if (me !== null) await merge(env.DB, me, player);
+    return reply(await signIn(env.DB, player, now));
+  }
+  if (path === "POST /v1/login/google") {
+    const body = await bodyOf(request);
+    const ticket = await readTicket(env.DB, body.ticket, body.verifier, now);
+    if (!ticket) throw new Refused(422, "bad-ticket");
+    let player = ticket.player ?? me;
+    if (player === null) {
+      // New here: the app asks for a nickname and calls again with the same ticket.
+      if (body.name === undefined) return reply({ needsName: true });
+      player = await newPlayer(env.DB, await freeName(env.DB, body.name, null), now);
+    }
+    if (me !== null) await merge(env.DB, me, player);
+    await useTicket(env.DB, ticket, player, now);
+    return reply(await signIn(env.DB, player, now));
   }
 
   if (me === null) throw new Refused(401, "unknown-player");
@@ -93,26 +135,37 @@ async function route(request: Request, env: Env): Promise<Response> {
       const score = scoreOf(body.game as RankedGame, day, body.proof);
       if (score === null) throw new Refused(422, "impossible");
       // The first attempt counts. Sending it again changes nothing.
-      const { meta } = await env.DB.prepare(`INSERT INTO results (player_id, day, game, score, proof, received_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
-        .bind(me, day, body.game, score, JSON.stringify(body.proof), now).run();
+      const { meta } = await env.DB.prepare(`INSERT INTO results (player_id, day, game, score, points, proof, received_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
+        .bind(me, day, body.game, score, pointsFor(body.game as RankedGame, score), JSON.stringify(body.proof), now).run();
       if (meta.changes) clearCache();
-      return reply({ standings: await standings(env.DB, day, me, now) });
+      return reply({ standings: await standings(env.DB, day, me) });
     }
     case "GET /v1/standings":
-      return reply({ standings: await standings(env.DB, dayOf(url.searchParams.get("day")), me, now) });
+      return reply({ standings: await standings(env.DB, dayOf(url.searchParams.get("day")), me) });
+    case "GET /v1/me":
+      return reply(await profile(env.DB, me));
     case "PATCH /v1/me": {
-      const name = checkName((await bodyOf(request)).name);
-      if (!name) throw new Refused(422, "bad-name");
+      const name = await freeName(env.DB, (await bodyOf(request)).name, me);
       await env.DB.batch([
         env.DB.prepare(`UPDATE players SET name = ? WHERE id = ?`).bind(name, me),
         env.DB.prepare(`DELETE FROM reports WHERE player_id = ?`).bind(me),
       ]);
       return reply({ name });
     }
+    case "GET /v1/me/results": {
+      // For a new device: everything this player finished, newest first.
+      const { results } = await env.DB.prepare(`SELECT day, game, proof, received_at AS at FROM results WHERE player_id = ? ORDER BY day DESC LIMIT 1600`).bind(me).all<{ day: string; game: string; proof: string; at: number }>();
+      return reply({ results: results.map((r) => ({ ...r, proof: JSON.parse(r.proof) })) });
+    }
+    case "POST /v1/me/code":
+      return reply({ code: await newCode(env.DB, me, now) });
+    case "DELETE /v1/session": {
+      const secret = request.headers.get("authorization")!.split(".")[1];
+      await env.DB.prepare(`DELETE FROM sessions WHERE secret_hash = ?`).bind(await hash(secret)).run();
+      return reply({ signedOut: true });
+    }
     case "DELETE /v1/me":
-      await env.DB.batch(
-        ["DELETE FROM results WHERE player_id = ?", "DELETE FROM totals WHERE player_id = ?", "DELETE FROM reports WHERE player_id = ?1 OR reporter_id = ?1", "DELETE FROM players WHERE id = ?"].map((sql) => env.DB.prepare(sql).bind(me)),
-      );
+      await env.DB.batch(forget(env.DB, me));
       clearCache();
       return reply({ deleted: true });
     case "POST /v1/reports": {
@@ -124,8 +177,6 @@ async function route(request: Request, env: Env): Promise<Response> {
       await env.DB.prepare(`UPDATE players SET name = 'Player ' || id WHERE id = ?1 AND (SELECT COUNT(*) FROM reports WHERE player_id = ?1) >= 3`).bind(id).run();
       return reply({ reported: true });
     }
-    case "POST /v1/close":
-      if (env.TEST) return reply({ days: await closeDays(env.DB, now) });
   }
   throw new Refused(404, "not-found");
 }
@@ -140,8 +191,5 @@ export default {
       console.error(error);
       return reply({ error: "server" }, 500);
     }
-  },
-  async scheduled(_, env) {
-    await closeDays(env.DB, Date.now());
   },
 } satisfies ExportedHandler<Env>;

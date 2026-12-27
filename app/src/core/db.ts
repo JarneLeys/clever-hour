@@ -28,7 +28,16 @@ export interface Settings {
 }
 
 /** "ask" until the player has chosen. The secret proves who sends a result. */
-export type Ranking = { status: "ask" } | { status: "off" } | { status: "on"; id: number; secret: string; name: string };
+export type Ranking = { status: "ask" } | { status: "off" } | {
+  status: "on";
+  id: number;
+  secret: string;
+  name: string;
+  /** Ways back to this player: "google", "code". */
+  logins?: string[];
+  /** The login code, on the device that made or used it. */
+  code?: string;
+};
 
 export interface Meta {
   settings: Settings;
@@ -38,6 +47,8 @@ export interface Meta {
   ranking: Ranking;
   /** Address of the ranking server, as last given by the website. */
   api: string | null;
+  /** Kept while the player is away at Google. */
+  login: string | null;
 }
 
 function migrate(db: IDBDatabase, from: number) {
@@ -73,6 +84,11 @@ export function savePlay(play: Play): void {
   db?.transaction("plays", "readwrite").objectStore("plays").put(play);
 }
 
-export function saveMeta<K extends keyof Meta>(key: K, value: Meta[K]): void {
-  db?.transaction("meta", "readwrite").objectStore("meta").put(value, key);
+export function saveMeta<K extends keyof Meta>(key: K, value: Meta[K]): Promise<void> {
+  return new Promise((done) => {
+    if (!db) return done();
+    const tx = db.transaction("meta", "readwrite");
+    tx.oncomplete = tx.onerror = tx.onabort = () => done();
+    tx.objectStore("meta").put(value, key);
+  });
 }

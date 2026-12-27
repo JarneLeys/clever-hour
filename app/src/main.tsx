@@ -3,6 +3,7 @@ import { Component, render, type ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
 import { APP_NAME } from "./config/app";
 import { calm, watchMotion } from "./core/motion";
+import { watchLogin } from "./core/account";
 import { watchRanking } from "./core/ranking";
 import { listenToBackButton, setBars, setUpWeb } from "./core/device";
 import { watchUpdates } from "./core/update";
@@ -10,6 +11,7 @@ import { checkDay, openTab, start, touch, useStore } from "./core/store";
 import { gameById } from "./games/registry";
 import { t } from "./i18n/en";
 import { Home } from "./screens/Home";
+import { Account } from "./screens/Account";
 import { Ranking } from "./screens/Ranking";
 import { Credits, Settings } from "./screens/Settings";
 import "./styles.css";
@@ -55,6 +57,7 @@ function Root() {
     return <Screen key={`${route.date}/${route.gameId}`} date={route.date} />;
   }
   if (route.name === "credits") return <Credits />;
+  if (route.name === "account") return <Account />;
   return (
     <>
       {route.name === "home" ? <Home /> : route.name === "ranking" ? <Ranking /> : <Settings />}
@@ -68,7 +71,10 @@ function Root() {
 }
 
 render(<Guard><Root /></Guard>, document.getElementById("app")!);
-start().then(watchRanking);
+start().then(() => {
+  watchRanking();
+  watchLogin();
+});
 watchMotion(touch);
 listenToBackButton();
 setUpWeb();

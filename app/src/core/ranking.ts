@@ -1,3 +1,4 @@
+import { t } from "../i18n/en";
 import { isActiveDay, type Board, type Range, type Standing } from "../../../shared/ranking";
 import { localDay, type Day } from "../../../shared/days";
 import type { GameId } from "../config/app";
@@ -8,7 +9,10 @@ export class ApiError extends Error {
   constructor(public code: string, public status: number) { super(code); }
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** What to tell the player when the server says no. */
+export const messageOf = (error: unknown): string => t.ranking.errors[(error as { code?: string })?.code ?? ""] ?? t.ranking.errors.server;
+
+export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   if (!store.api) throw new ApiError("no-server", 0);
   const me = store.ranking;
   let answer: Response;
@@ -27,23 +31,6 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   // The player was deleted elsewhere: ask again instead of failing forever.
   if (answer.status === 401 && me.status === "on") setRanking({ status: "ask" });
   throw new ApiError(data.error ?? "server", answer.status);
-}
-
-export async function joinRanking(name: string) {
-  const player = await call<{ id: number; secret: string; name: string }>("POST", "/players", { name });
-  setRanking({ status: "on", ...player });
-  await sync();
-}
-
-export async function rename(name: string) {
-  const answer = await call<{ name: string }>("PATCH", "/me", { name });
-  if (store.ranking.status === "on") setRanking({ ...store.ranking, name: answer.name });
-}
-
-export async function leaveRanking() {
-  await call("DELETE", "/me");
-  for (const play of allPlays()) if (play.sent || play.standing) storePlay({ ...play, sent: undefined, standing: undefined });
-  setRanking({ status: "off" });
 }
 
 export const report = (id: number) => call("POST", "/reports", { id });

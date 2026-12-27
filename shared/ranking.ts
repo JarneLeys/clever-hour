@@ -1,32 +1,43 @@
-import { addDays, type Day } from "./days";
+import { addDays, FIRST_DAY, type Day } from "./days";
+import type { RankedGame } from "./games";
+import { solitaireCost } from "./solitaire";
 
 export type Range = "today" | "week" | "all";
-export const MIN_PLAYERS_FOR_PERCENT = 20;
-export const MIN_DAYS_ALL_TIME = 7;
-/** A day is final 48 hours after it ends in UTC. */
-export const FINAL_AFTER_HOURS = 48;
+/** Results that were made offline may arrive until 48 hours after the day has ended in UTC. */
+export const LATE_HOURS = 48;
 
-/** Lower is better. Players with the same score share the middle of their group. */
-export const topPercent = (better: number, same: number, players: number): number => ((better + same / 2) / players) * 100;
-/** Rounded up, never below 1. */
-export const shownPercent = (top: number): number => Math.max(1, Math.ceil(top - 1e-9));
+/** Every game gives 0 to 100 points, so all games weigh the same. Changing this needs a migration of stored results. */
+export function pointsFor(game: RankedGame, score: number): number {
+  switch (game) {
+    case "on-this-day":
+      return score;
+    case "deep-cut":
+      return Math.round(score / 7);
+    case "five":
+      // Solved in 1 gives 100, in 6 gives 50.
+      return score ? 40 + score * 10 : 0;
+    case "solitaire": {
+      // Solved: 100 for 100 moves or fewer, one point less for every 2 extra moves, never below 50. Not solved: up to 40.
+      const cost = solitaireCost(score);
+      return cost === null ? Math.round((score / 52) * 40) : Math.max(50, 100 - Math.ceil(Math.max(0, cost - 100) / 2));
+    }
+  }
+}
 
 export interface Standing {
   /** Players with a better score, plus one. */
   rank: number;
   players: number;
-  top: number;
-  final: boolean;
 }
 export interface BoardRow {
   rank: number;
   id: number;
   name: string;
-  /** Average top %, unrounded. */
-  top: number;
-  /** Score of the day, only for one game and today. */
+  points: number;
+  /** The exact score, only for one game on one day. */
   score: number | null;
-  days: number;
+  /** Points per game, only on the board of all games. */
+  parts: Partial<Record<RankedGame, number>>;
 }
 export interface Board {
   rows: BoardRow[];
@@ -34,20 +45,27 @@ export interface Board {
   around: BoardRow[];
   me: BoardRow | null;
   players: number;
-  final: boolean;
 }
 
-/** Monday of the week of this day. */
-export const weekStart = (day: Day): Day => addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+/** Monday of the week of this day, but never before the first day of the app. */
+export const weekStart = (day: Day): Day => {
+  const monday = addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+  return monday < FIRST_DAY ? FIRST_DAY : monday;
+};
 
 /** Is it, or was it just, this day somewhere in the world? */
 export function isActiveDay(day: Day, now: number): boolean {
   const start = Date.parse(`${day}T00:00:00Z`);
-  return now >= start - 14 * 3_600_000 && now < start + (24 + FINAL_AFTER_HOURS) * 3_600_000;
+  return now >= start - 14 * 3_600_000 && now < start + (24 + LATE_HOURS) * 3_600_000;
 }
-export const isFinalDay = (day: Day, now: number): boolean => now >= Date.parse(`${day}T00:00:00Z`) + (24 + FINAL_AFTER_HOURS) * 3_600_000;
 
 export const NAME_MIN = 2;
 export const NAME_MAX = 16;
 export const cleanName = (name: string): string => name.normalize("NFC").replace(/\s+/g, " ").trim();
 export const nameFits = (name: string): boolean => name.length >= NAME_MIN && name.length <= NAME_MAX && /^[\p{L}\p{N}][\p{L}\p{N} _.-]*$/u.test(name);
+
+/** Letters and numbers that cannot be confused: no I, L, O or U. */
+export const CODE_LETTERS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+/** Accepts small letters, spaces and dashes, and the letters people confuse. */
+export const cleanCode = (text: string): string => text.toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+export const showCode = (code: string): string => code.replace(/(.{4})(?=.)/g, "$1-");

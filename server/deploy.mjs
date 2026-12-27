@@ -1,7 +1,7 @@
 // Puts the ranking online. Needs CLOUDFLARE_API_TOKEN; does nothing without it.
 // CLOUDFLARE_ACCOUNT_ID is only needed when the token can reach more than one account.
 import { execFileSync } from "node:child_process";
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
 if (!process.env.CLOUDFLARE_API_TOKEN) {
   console.log("::notice::The ranking is not online yet. Add the secret CLOUDFLARE_API_TOKEN to deploy it.");
@@ -35,8 +35,18 @@ if (!id) {
 }
 db.database_id = id;
 writeFileSync("wrangler.deploy.json", JSON.stringify(config));
+// Signing in with Google stays off until both values exist.
+const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
+if (GOOGLE_CLIENT_ID && !GOOGLE_CLIENT_SECRET) console.log("::warning::GOOGLE_CLIENT_SECRET is missing, so signing in with Google stays off.");
 wrangler("d1", "migrations", "apply", "DB", "--remote", "-c", "wrangler.deploy.json");
 const url = wrangler("deploy", "-c", "wrangler.deploy.json").match(/https:\/\/[\w.-]+\.workers\.dev/)?.[0];
+if (GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {
+  const file = `${process.env.RUNNER_TEMP ?? "/tmp"}/google.json`;
+  writeFileSync(file, JSON.stringify({ GOOGLE_CLIENT_ID: GOOGLE_CLIENT_ID.trim(), GOOGLE_CLIENT_SECRET: GOOGLE_CLIENT_SECRET.trim() }));
+  wrangler("secret", "bulk", file, "-c", "wrangler.deploy.json");
+  rmSync(file);
+  console.log("::notice::Signing in with Google is on.");
+}
 if (!url) throw new Error("Deployed, but no workers.dev address found");
 // A brand-new address can take a minute before it answers.
 let up = false;

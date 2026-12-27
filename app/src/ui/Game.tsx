@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import type { Day } from "../../../shared/days";
 import { GAME_NAMES } from "../config/app";
 import { useEffect } from "preact/hooks";
-import { isActiveDay, MIN_PLAYERS_FOR_PERCENT, shownPercent } from "../../../shared/ranking";
+import { isActiveDay, pointsFor } from "../../../shared/ranking";
 import type { GameId } from "../config/app";
 import { refresh } from "../core/ranking";
 import { back, getPlay, goNext, nextGame, store } from "../core/store";
@@ -43,13 +43,13 @@ function RankLine({ date, gameId }: { date: Day; gameId: GameId }) {
   useEffect(() => void refresh(date), [date]);
   if (!store.api || play?.mode !== "daily" || status === "off") return null;
   if (status === "ask")
-    return isActiveDay(date, Date.now()) ? <button class="invite" onClick={() => goNext({ name: "ranking" })}><Icon name="ranking" size={22} />{t.ranking.invite}</button> : null;
+    return isActiveDay(date, Date.now()) ? <button class="invite" onClick={() => goNext({ name: "account" })}><Icon name="ranking" size={22} />{t.ranking.invite}</button> : null;
   const place = play.standing;
   if (!place) return play.sent ? null : <p class="rank wait">{navigator.onLine ? t.ranking.sending : t.ranking.waiting}</p>;
   return (
     <button class="rank" onClick={() => goNext({ name: "ranking" })}>
-      <strong>{place.players < MIN_PLAYERS_FOR_PERCENT ? t.ranking.place(ordinal(place.rank), place.players) : t.ranking.top(shownPercent(place.top))}</strong>
-      <span>{t.ranking.in(GAME_NAMES[gameId])}{place.final ? "" : `, ${t.ranking.soFar}`}</span>
+      <strong>{t.ranking.place(ordinal(place.rank), place.players)}</strong>
+      <span>{t.ranking.plus(pointsFor(gameId, play.score ?? 0))}</span>
     </button>
   );
 }

@@ -142,31 +142,75 @@ legend { padding: 0 0 8px; font-weight: 700; }
 @keyframes pop-in { from { transform: scale(.6); opacity: 0; } }
 
 /* Ranking */
-.ranking .choice.games { grid-template-columns: repeat(5, 1fr); }
-.ranking .choice.games svg { width: 26px; height: 26px; }
-.ranking .games [class*="game-"] input:checked + span { background: var(--g); color: #fff; }
-.ranking .games [class*="game-"] span { color: var(--g-text); }
-.ranking .sub { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; color: var(--soft); }
+:root { --mine: #fff0bf; }
+:root[data-theme="dark"] { --mine: #26365f; }
 .ranking > * { flex: none; }
-.ranking ol { margin: 0; padding: 0; list-style: none; border-radius: 22px; background: var(--card); overflow: hidden; }
-.ranking li { border-bottom: 2px solid var(--ground); }
-.ranking li:last-child { border: 0; }
-.ranking li > button, .ranking li.me > div { width: 100%; min-height: 50px; padding: 6px 16px; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; align-items: center; text-align: left; }
-.ranking li b { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.ranking li .who { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ranking li .what { font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
-.ranking li.me { background: var(--ink); color: var(--ground); }
-.ranking li:nth-child(-n + 3):not(.gap) b { font-size: 26px; }
-.ranking li.gap { height: 8px; background: var(--ground); }
-.ranking li > .flag { display: block; padding: 0 16px; text-align: center; min-height: 48px; font-size: 15px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
-.ranking .empty { padding: 36px 16px; border-radius: 22px; background: var(--card); text-align: center; font-weight: 700; }
-.ranking input[type="text"], .ranking .name { width: 100%; height: 58px; padding: 0 18px; border: 3px solid var(--ink); border-radius: 18px; background: var(--card); color: var(--ink); font: inherit; font-size: 20px; font-weight: 700; user-select: text; -webkit-user-select: text; }
-.ranking form { display: grid; gap: 12px; }
-.ranking .problem { font-weight: 700; color: var(--tomato); }
-[data-theme="dark"] .ranking .problem { color: #ff9d86; }
-.ranking details { border-radius: 20px; background: var(--card); padding: 0 18px; }
-.ranking summary { min-height: 56px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
-.ranking details p { padding-bottom: 12px; font-size: 16px; }
+.ranking header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.me-pill { max-width: 62%; min-height: 48px; padding: 6px 16px 6px 8px; display: flex; align-items: center; gap: 8px; border-radius: 24px; background: var(--card); font-weight: 700; }
+.me-pill.join { padding: 6px 22px; background: var(--ink); color: var(--ground); }
+.face-letter { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--ground); font-size: 18px; line-height: 1; font-weight: 800; }
+.cut-off { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ranges { display: flex; gap: 22px; }
+.ranges input, .chips input { position: absolute; opacity: 0; }
+.ranges span { display: block; padding: 10px 0 7px; border-bottom: 4px solid transparent; font-size: 18px; line-height: 1.2; font-weight: 700; color: var(--soft); }
+.ranges input:checked + span { color: var(--ink); border-color: var(--ink); }
+.chips { display: flex; gap: 5px; }
+.chips .wide { flex: 1; }
+.chips span { min-width: 45px; height: 48px; padding: 0 9px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 24px; background: var(--card); color: var(--g-text, var(--ink)); }
+.chips b { font-size: 15px; font-weight: 800; white-space: nowrap; }
+.chips svg { flex: none; }
+.chips input:checked + span { background: var(--g, var(--ink)); color: #fff; }
+.chips label:not([class*="game-"]) input:checked + span { color: var(--ground); }
+.ranges input:focus-visible + span, .chips input:focus-visible + span { outline: 3px solid var(--tomato); outline-offset: 2px; }
+.board-list { margin: 0; padding: 6px 0; list-style: none; border-radius: 24px; background: var(--card); overflow: hidden; }
+.board-list > li > button { width: 100%; min-height: 60px; padding: 8px 16px 8px 12px; display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: left; }
+.board-list .mine { background: var(--mine); }
+.place { min-width: 34px; height: 34px; justify-self: center; display: grid; place-items: center; border-radius: 17px; font-size: 17px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.p1, .p2, .p3 { color: #231a12; }
+.p1 { background: #ffcf4d; } .p2 { background: #d5dbe6; } .p3 { background: #e6ac7c; }
+.mine .p1 { box-shadow: 0 0 0 2px var(--card); }
+.board-list .who { display: grid; gap: 5px; font-size: 18px; line-height: 1.2; font-weight: 700; }
+.board-list small { font-size: 14px; font-weight: 500; color: var(--soft); }
+.board-list strong { font-size: 22px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.bar-line { display: flex; gap: 2px; height: 6px; }
+.bar-line i { display: block; border-radius: 3px; background: var(--g-text); }
+.board-list .gap { text-align: center; color: var(--soft); }
+.more { padding: 0 16px 12px 62px; }
+.more ul { margin: 0; padding: 0; list-style: none; }
+.more li { min-height: 32px; display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; font-size: 16px; }
+.more li svg { color: var(--g-text); }
+.more .flag { min-height: 48px; font-size: 15px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.ranking .empty { padding: 40px 20px; border-radius: 24px; background: var(--card); text-align: center; font-weight: 700; }
+.ranking dl { margin: 14px 0; display: grid; gap: 12px; }
+.ranking dt { display: flex; align-items: center; gap: 8px; font-weight: 800; }
+.ranking dl svg { color: var(--g); }
+.ranking dd { margin: 2px 0 0 30px; font-size: 16px; line-height: 1.3; }
+.ranking .sheet h2 { outline: 0; }
+.ranking .sheet p { font-size: 16px; line-height: 1.35; margin: 8px 0; }
+.ranking .sheet .big { margin-top: 10px; background: #231a12; }
+
+/* Your player */
+.account > * { flex: none; }
+.account form { display: grid; gap: 12px; }
+.account form label { display: grid; gap: 6px; font-weight: 700; }
+.account input { width: 100%; height: 58px; padding: 0 18px; border: 3px solid var(--ink); border-radius: 18px; background: var(--card); color: var(--ink); font: inherit; font-size: 20px; font-weight: 700; user-select: text; -webkit-user-select: text; }
+.account .wait { margin: auto; font-size: 20px; font-weight: 700; }
+.account p.line-item { margin: 0; }
+.who-am-i { display: flex; align-items: center; gap: 14px; }
+.who-am-i .face-letter { width: 58px; height: 58px; font-size: 30px; }
+.who-am-i h1 { overflow-wrap: anywhere; }
+.google { min-height: 58px; display: flex; align-items: center; justify-content: center; gap: 12px; border: 1px solid #747775; border-radius: 29px; background: #fff; color: #1f1f1f; font-size: 18px; font-weight: 700; }
+.or { display: flex; align-items: center; gap: 12px; font-size: 15px; color: var(--soft); }
+.or::before, .or::after { content: ""; flex: 1; border-top: 2px solid var(--line); }
+.code { padding: 18px; display: grid; gap: 12px; border-radius: 24px; background: var(--card); text-align: center; }
+.code p { font-size: 16px; line-height: 1.35; }
+.code strong { font-size: 24px; line-height: 1.2; font-weight: 800; letter-spacing: .5px; user-select: text; -webkit-user-select: text; }
+.good { padding: 12px 18px; border-radius: 20px; background: var(--five); color: #fff; font-weight: 700; }
+.problem { font-weight: 700; color: #a01f0c; }
+[data-theme="dark"] .problem { color: #ff9d86; }
+.tick { font-size: 22px; }
+.ends { margin-top: 8px; }
+.ends .quiet { margin-top: 0; }
 .page a { color: inherit; font-weight: 700; text-underline-offset: 4px; }
 .small { margin-top: 8px; font-size: 15px; line-height: 1.35; }
 

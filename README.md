@@ -39,7 +39,7 @@ iPhone uses the web version in `site/dist/play`, added to the Home Screen. `node
 ## Ranking
 
 The app sends what the player did (guesses, answers, moves), never a score. The server plays it again with the rules in `shared/` and stores the result.
-The rules for top % and the three boards are in `shared/ranking.ts` and `server/src/board.ts`. Days close 48 hours after they end in UTC; a nightly job then adds them to the all-time sums.
+Every game gives 0 to 100 points (`pointsFor` in `shared/ranking.ts`); the boards add them up (`server/src/board.ts`).
 
 ```
 cd server
@@ -50,6 +50,8 @@ cd ../app && VITE_API=http://127.0.0.1:8787 npm run dev
 ```
 
 Going online: add the repository secret `CLOUDFLARE_API_TOKEN` (permissions: Workers Scripts Edit, D1 Edit and Account Settings Read). The next push creates the database, applies the migrations and deploys. The address reaches the apps through `version.json`. Without this secret the app says the ranking is not online yet.
+
+Signing in with Google: add the repository secrets `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` of an OAuth client of type "Web application" with the redirect address `https://<ranking address>/v1/login/google/back`. Without them the button does not show; login codes always work.
 
 To hide a suspicious player: `npx wrangler d1 execute DB --remote --command "UPDATE players SET hidden = 1 WHERE id = 123"`.
 

@@ -43,6 +43,7 @@ export function Settings() {
       </label>}
       <h2>{t.settings.streakTitle}</h2>
       <p>{t.settings.streakText}</p>
+      <button class="line-item" onClick={() => go({ name: "account" })}>{t.account.title}<span class="flip"><Icon name="back" /></span></button>
       <button class="line-item" onClick={() => go({ name: "credits" })}>{t.settings.credits}<span class="flip"><Icon name="back" /></span></button>
       <p class="version">{t.settings.version(__VERSION__)}</p>
     </main>

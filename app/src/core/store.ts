@@ -9,6 +9,7 @@ export type Route =
   | { name: "home" }
   | { name: "game"; gameId: GameId; date: Day }
   | { name: "ranking" }
+  | { name: "account" }
   | { name: "settings" }
   | { name: "credits" };
 
@@ -32,6 +33,7 @@ export const store = {
   settings: { theme: "system", vibration: true, motion: "system" } as Settings,
   helpSeen: [] as GameId[],
   ranking: { status: "ask" } as Ranking,
+  login: null as string | null,
   api: (import.meta.env.VITE_API ?? null) as string | null,
   /** A newer version of the Android app. */
   update: null as Update | null,
@@ -60,6 +62,7 @@ export async function start() {
     store.helpSeen = saved.meta.helpSeen ?? [];
     store.ranking = saved.meta.ranking ?? store.ranking;
     store.api ??= saved.meta.api ?? null;
+    store.login = saved.meta.login ?? null;
     open = saved.meta.open ?? null;
   } catch (error) {
     console.error(error);
@@ -116,6 +119,11 @@ export function setRanking(ranking: Ranking) {
   store.ranking = ranking;
   saveMeta("ranking", ranking);
   changed();
+}
+
+export async function setLogin(login: string | null) {
+  store.login = login;
+  await saveMeta("login", login);
 }
 
 export function setApi(api: string | null) {
