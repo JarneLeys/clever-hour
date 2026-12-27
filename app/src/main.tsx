@@ -2,7 +2,7 @@ import "@fontsource-variable/gabarito";
 import { Component, render, type ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
 import { APP_NAME } from "./config/app";
-import { listenToBackButton, setBars } from "./core/device";
+import { listenToBackButton, setBars, setUpWeb } from "./core/device";
 import { checkDay, go, start, useStore } from "./core/store";
 import { gameById } from "./games/registry";
 import { t } from "./i18n/en";
@@ -63,5 +63,6 @@ function Root() {
 render(<Guard><Root /></Guard>, document.getElementById("app")!);
 start();
 listenToBackButton();
+setUpWeb();
 setInterval(checkDay, 5_000);
 document.addEventListener("visibilitychange", () => document.hidden || checkDay());

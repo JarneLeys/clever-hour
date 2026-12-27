@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { msToMidnight, type Day } from "../../../shared/days";
 import { APP_NAME, GAME_NAMES, type GameId } from "../config/app";
+import { needsHomeScreen } from "../core/device";
 import { currentStreak, getPlay, go, store } from "../core/store";
 import { activeGames, dial } from "../games/registry";
 import { t } from "../i18n/en";
@@ -59,6 +60,7 @@ export function Home() {
             </>
           )
         )}
+        {needsHomeScreen && <p class="hint">{t.home.addToHome}</p>}
       </div>
     </main>
   );

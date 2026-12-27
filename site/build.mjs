@@ -1,5 +1,6 @@
 // Builds the download site into site/dist. Run after `npm run build` in app/.
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -23,3 +24,12 @@ writeFileSync(path('dist/index.html'), readFileSync(path('index.html'), 'utf8').
 cpSync(path('../app/public/icon.svg'), path('dist/icon.svg'));
 cpSync(path('../app/node_modules/@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2'), path('dist/gabarito.woff2'));
 cpSync(path('../app/dist'), path('dist/play'), { recursive: true });
+
+// Service worker for the web version: stores every file, so it also opens without internet.
+const play = path('dist/play');
+const files = readdirSync(play, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => statSync(`${play}/${f}`).isFile()).sort();
+const hash = createHash('sha256');
+for (const f of files) hash.update(f).update(readFileSync(`${play}/${f}`));
+writeFileSync(`${play}/sw.js`, readFileSync(path('sw.js'), 'utf8')
+  .replace('__CACHE__', `clever-hour-${hash.digest('hex').slice(0, 12)}`)
+  .replace('__FILES__', JSON.stringify(['./', ...files])));

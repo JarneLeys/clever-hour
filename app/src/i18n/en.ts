@@ -21,6 +21,7 @@ export const t = {
     waiting: "Your game is waiting.",
     allDone: "All done for today.",
     next: (h: number, m: number) => `New set in ${h > 0 ? `${h} h ` : ""}${m} min`,
+    addToHome: "To keep your progress, tap Share, then Add to Home Screen.",
     noSave: "This device blocks storage, so progress will be lost when you close the app.",
   },
   five: {

@@ -5,3 +5,4 @@ dist/
 *.jks
 *signing-key*
 .env*
+shots/

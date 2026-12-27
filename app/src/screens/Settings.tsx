@@ -1,3 +1,4 @@
+import { canVibrate } from "../core/device";
 import { back, go, setSettings, store } from "../core/store";
 import type { Settings as SettingsData } from "../core/db";
 import { t } from "../i18n/en";
@@ -22,10 +23,10 @@ export function Settings() {
           ))}
         </div>
       </fieldset>
-      <label class="line-item">
+      {canVibrate && <label class="line-item">
         {t.settings.vibration}
         <input type="checkbox" role="switch" checked={vibration} onChange={() => setSettings({ vibration: !vibration })} />
-      </label>
+      </label>}
       <h2>{t.settings.streakTitle}</h2>
       <p>{t.settings.streakText}</p>
       <button class="line-item" onClick={() => go({ name: "credits" })}>{t.settings.credits}<span class="flip"><Icon name="back" /></span></button>

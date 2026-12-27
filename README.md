@@ -1,6 +1,6 @@
 # Clever Hour
 
-A fresh set of small daily games for Android. Same day, same puzzles, for everyone. Works offline.
+A fresh set of small daily games for Android and iPhone. Same day, same puzzles, for everyone. Works offline.
 
 Download: https://jarneleys.github.io/clever-hour/
 
@@ -25,6 +25,8 @@ npm run content   # rebuild the word data after editing content/sources
 The app name and game names live in `app/src/config/app.ts` (the Android label is in `app/capacitor.config.json` and `app/android/app/src/main/res/values/strings.xml`). All interface text lives in `app/src/i18n/en.ts`.
 
 `shared/data/five-solutions.json` is append-only. Never reorder it, or past days get a different word.
+
+iPhone uses the web version in `site/dist/play`, added to the Home Screen. `node test/web.mjs webkit` plays it in Safari's engine.
 
 ## Releases
 
