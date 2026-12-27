@@ -1,4 +1,5 @@
 import type { Day } from "../../../shared/days";
+import type { Standing } from "../../../shared/ranking";
 import type { GameId } from "../config/app";
 
 /** Bump when stored data changes shape, and add a step to `migrate`. Never delete user data there. */
@@ -13,18 +14,30 @@ export interface Play {
   /** Archive games never count toward the streak or the ranking. */
   mode: "daily" | "archive";
   updatedAt: number;
+  /** The server has seen this result, or refused it for good. */
+  sent?: boolean;
+  /** Last known place in the ranking. */
+  standing?: Standing;
 }
 
 export interface Settings {
   theme: "system" | "light" | "dark";
   vibration: boolean;
+  /** "system" follows the phone setting for less motion. */
+  motion: "system" | "on" | "off";
 }
+
+/** "ask" until the player has chosen. The secret proves who sends a result. */
+export type Ranking = { status: "ask" } | { status: "off" } | { status: "on"; id: number; secret: string; name: string };
 
 export interface Meta {
   settings: Settings;
   /** Game on screen, so a game that was open at midnight can still be finished. */
   open: { date: Day; gameId: GameId } | null;
   helpSeen: GameId[];
+  ranking: Ranking;
+  /** Address of the ranking server, as last given by the website. */
+  api: string | null;
 }
 
 function migrate(db: IDBDatabase, from: number) {

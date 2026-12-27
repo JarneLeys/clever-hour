@@ -141,6 +141,9 @@ export function solitaireScore(game: Game, ms: number): number {
   return Math.max(1_000, 10_000_000 - cost * 10_000 - Math.min(9_999, Math.floor(ms / 1000)));
 }
 
+/** Moves behind a score, hints included, or null when not solved. */
+export const solitaireCost = (score: number): number | null => (score > 52 ? Math.floor((10_000_000 - score) / 10_000) : null);
+
 /** All cards are face up: the rest plays itself. */
 export const canFinish = (table: Table) => !isWon(table) && table.columns.every((c) => !c.cards.length || c.up === 0);
 export function finishMove(table: Table): Entry {

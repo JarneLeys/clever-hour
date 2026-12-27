@@ -17,6 +17,10 @@ export interface GameModule<Puzzle = unknown, State = unknown> {
   status(puzzle: Puzzle, state: State): "playing" | "done";
   /** Comparable result for one day. Higher is always better. */
   score(puzzle: Puzzle, state: State): number;
+  /** What the server needs to check the result itself. */
+  proof(state: State): unknown;
+  /** A score on the leaderboard, in words. */
+  scoreLabel(score: number): string;
   /** How far the player is, from 0 to 1. Fills the dial. */
   progress(puzzle: Puzzle, state: State): number;
   /** One short line for the dial. */

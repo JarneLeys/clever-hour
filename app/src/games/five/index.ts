@@ -15,6 +15,8 @@ export const five: GameModule<string, FiveState> = {
   load: wordFor,
   status: (answer, { guesses }) => (isOver(guesses, answer) ? "done" : "playing"),
   score: (answer, { guesses }) => fiveScore(guesses, answer),
+  proof: ({ guesses }) => ({ guesses }),
+  scoreLabel: (score) => (score ? t.five.solvedShort(MAX_GUESSES + 1 - score) : t.five.missedShort),
   progress: (_, { guesses }) => guesses.length / MAX_GUESSES,
   summary: (answer, { guesses }) =>
     isSolved(guesses, answer)

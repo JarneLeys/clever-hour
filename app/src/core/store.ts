@@ -3,11 +3,12 @@ import { addDays, localDay, type Day } from "../../../shared/days";
 import { streak } from "../../../shared/streak";
 import type { GameId } from "../config/app";
 import { activeGames, gameById } from "../games/registry";
-import { openDb, saveMeta, savePlay, type Meta, type Play, type Settings } from "./db";
+import { openDb, saveMeta, savePlay, type Meta, type Play, type Ranking, type Settings } from "./db";
 
 export type Route =
   | { name: "home" }
   | { name: "game"; gameId: GameId; date: Day }
+  | { name: "ranking" }
   | { name: "settings" }
   | { name: "credits" };
 
@@ -21,8 +22,10 @@ export const store = {
   canSave: true,
   today: localDay(new Date()),
   route: { name: "home" } as Route,
-  settings: { theme: "system", vibration: true } as Settings,
+  settings: { theme: "system", vibration: true, motion: "system" } as Settings,
   helpSeen: [] as GameId[],
+  ranking: { status: "ask" } as Ranking,
+  api: (import.meta.env.VITE_API ?? null) as string | null,
   /** Link to a newer APK, if there is one. */
   update: null as string | null,
 };
@@ -48,6 +51,8 @@ export async function start() {
     saved.plays.forEach((play) => plays.set(key(play.date, play.gameId), play));
     Object.assign(store.settings, saved.meta.settings);
     store.helpSeen = saved.meta.helpSeen ?? [];
+    store.ranking = saved.meta.ranking ?? store.ranking;
+    store.api ??= saved.meta.api ?? null;
     open = saved.meta.open ?? null;
   } catch (error) {
     console.error(error);
@@ -85,9 +90,40 @@ export function putState(date: Day, gameId: GameId, state: unknown) {
     mode: getPlay(date, gameId)?.mode ?? (date === store.today ? "daily" : "archive"),
     updatedAt: Date.now(),
   };
-  plays.set(key(date, gameId), play);
+  storePlay(play);
+  if (done) finished.forEach((listener) => listener());
+}
+
+const finished = new Set<() => void>();
+/** Runs after every game that is finished. */
+export const onFinished = (listener: () => void) => void finished.add(listener);
+
+export function storePlay(play: Play) {
+  plays.set(key(play.date, play.gameId), play);
   savePlay(play);
   changed();
+}
+export const allPlays = () => [...plays.values()];
+
+export function setRanking(ranking: Ranking) {
+  store.ranking = ranking;
+  saveMeta("ranking", ranking);
+  changed();
+}
+
+export function setApi(api: string | null) {
+  if (api === store.api) return;
+  store.api = api;
+  saveMeta("api", api);
+  changed();
+}
+
+/** Tabs replace each other, so "back" always leads to the dial. */
+export function openTab(name: "home" | "ranking" | "settings") {
+  if (store.route.name === name) return;
+  if (name === "home") history.back();
+  else if (store.route.name === "home") go({ name });
+  else goNext({ name });
 }
 
 export function currentStreak(): { days: number; full: boolean } {

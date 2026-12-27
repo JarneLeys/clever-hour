@@ -6,3 +6,5 @@ dist/
 *signing-key*
 .env*
 shots/
+wrangler.deploy.json
+.wrangler/

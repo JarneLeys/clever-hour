@@ -1,16 +1,19 @@
 import { Capacitor } from "@capacitor/core";
 import { SITE_URL } from "../config/app";
-import { store, touch } from "./store";
+import { sync } from "./ranking";
+import { setApi, store, touch } from "./store";
 import { isNewer } from "./version";
 
 declare const __VERSION__: string;
 
-/** Android app: ask the website for the newest version. Sends nothing about the player. */
-async function checkApk() {
+/** Asks the website for the newest version and the address of the ranking. Sends nothing about the player. */
+async function askSite() {
   try {
     const answer = await fetch(`${SITE_URL}version.json`, { cache: "no-store" });
-    const { version, apk } = (await answer.json()) as { version: string; apk: string };
-    store.update = isNewer(version, __VERSION__) ? apk : null;
+    const { version, apk, api } = (await answer.json()) as { version: string; apk: string; api?: string | null };
+    store.update = Capacitor.isNativePlatform() && isNewer(version, __VERSION__) ? apk : null;
+    if (!import.meta.env.VITE_API) setApi(api ?? null);
+    void sync();
     touch();
   } catch {
     // Offline, or the site is away: the games work without it.
@@ -39,12 +42,12 @@ function watchWeb() {
 }
 
 export function watchUpdates() {
-  if (!Capacitor.isNativePlatform()) return watchWeb();
-  checkApk();
+  if (!Capacitor.isNativePlatform()) watchWeb();
+  askSite();
   let last = Date.now();
   document.addEventListener("visibilitychange", () => {
     if (document.hidden || Date.now() - last < 3_600_000) return;
     last = Date.now();
-    checkApk();
+    askSite();
   });
 }

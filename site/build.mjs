@@ -23,7 +23,8 @@ const values = {
 rmSync(path('dist'), { recursive: true, force: true });
 mkdirSync(path('dist'));
 writeFileSync(path('dist/index.html'), readFileSync(path('index.html'), 'utf8').replace(/{{(\w+)}}/g, (_, k) => values[k]));
-writeFileSync(path('dist/version.json'), JSON.stringify({ version: VERSION, apk: APK }));
+writeFileSync(path('dist/version.json'), JSON.stringify({ version: VERSION, apk: APK, api: process.env.API_URL || null }));
+cpSync(path('privacy.html'), path('dist/privacy.html'));
 cpSync(path('../app/public/icon.svg'), path('dist/icon.svg'));
 cpSync(path('../app/node_modules/@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2'), path('dist/gabarito.woff2'));
 cpSync(path('../app/dist'), path('dist/play'), { recursive: true });

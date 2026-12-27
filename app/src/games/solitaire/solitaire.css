@@ -1,14 +1,19 @@
+.sol { overflow: hidden; }
 .sol .table { position: relative; flex: 1; min-height: 0; margin: 14px 8px 0; touch-action: none; }
 .sol .card, .sol .spot, .sol .stock { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); border-radius: calc(var(--w) * .13); }
 .sol .spot { display: grid; place-items: center; border: 2px solid #b3547f; color: #b3547f; }
 .sol .spot svg { width: 46%; }
-.sol .card { background: #fff; color: #231a12; box-shadow: 0 0 0 1px #5c1535; transition: transform .16s ease-out; will-change: transform; }
-.sol .card.back { background: radial-gradient(circle at center, var(--butter) 0 18%, #1a4b98 19% 21%, transparent 22%), conic-gradient(#1a4b98 25%, #0b5a41 0 50%, #1a4b98 0 75%, #0b5a41 0); box-shadow: 0 0 0 1px #5c1535, inset 0 0 0 3px #fff; }
-.sol .card.drag { transition: none; z-index: 200 !important; }
-.sol .card.glow { box-shadow: 0 0 0 4px var(--butter); }
+.sol .card { color: #231a12; will-change: transform; }
+.sol .card[data-up] { z-index: calc(var(--z) + 100) !important; }
+.body, .cover, .face { position: absolute; inset: 0; border-radius: inherit; }
+.body { background: #fff; box-shadow: 0 0 0 1px #5c1535; }
+.cover { opacity: 0; background: radial-gradient(circle at center, var(--butter) 0 18%, #1a4b98 19% 21%, transparent 22%), conic-gradient(#1a4b98 25%, #0b5a41 0 50%, #1a4b98 0 75%, #0b5a41 0); box-shadow: inset 0 0 0 3px #fff; }
+.card.back .cover { opacity: 1; }
+.sol .card.drag { z-index: 200 !important; }
+.sol .card.drag .body { box-shadow: 0 0 0 1px #5c1535, 0 8px 14px rgba(40, 5, 22, .45); }
+.sol .card.glow .body { box-shadow: 0 0 0 4px var(--butter); }
 .sol .spot.aim { border-color: var(--butter); border-width: 4px; }
-.sol .card.no .face { animation: shake .3s; }
-.face { position: absolute; inset: 0; }
+.sol .card.no .body { animation: shake .3s; }
 .face b { position: absolute; left: 9%; top: 3%; font-size: calc(var(--w) * .5); line-height: 1; font-weight: 800; letter-spacing: -.06em; }
 .face svg { position: absolute; right: 7%; top: 6%; width: 30%; }
 .face svg + svg { right: auto; top: auto; left: 25%; bottom: 7%; width: 50%; }

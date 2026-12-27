@@ -18,6 +18,8 @@ export const deepCut: GameModule<Prompt[], DeepCutState> = {
   load: promptsFor,
   status: (prompts, { answers }) => (answers.length >= prompts.length ? "done" : "playing"),
   score: (prompts, { answers }) => totalPoints(prompts, answers),
+  proof: ({ answers }) => ({ answers }),
+  scoreLabel: t.points,
   progress: (prompts, { answers }) => answers.length / prompts.length,
   summary: (prompts, { answers }) =>
     answers.length >= prompts.length ? t.points(totalPoints(prompts, answers)) : t.deepCut.dial(answers.length, prompts.length),

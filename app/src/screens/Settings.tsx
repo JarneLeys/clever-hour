@@ -1,14 +1,16 @@
 import { canVibrate } from "../core/device";
+import { phoneIsCalm } from "../core/motion";
 import { back, go, setSettings, store } from "../core/store";
 import type { Settings as SettingsData } from "../core/db";
 import { t } from "../i18n/en";
 import { Icon } from "../ui/Icon";
 
 declare const __VERSION__: string;
+const motions: SettingsData["motion"][] = ["system", "on", "off"];
 const themes: SettingsData["theme"][] = ["system", "light", "dark"];
 
 export function Settings() {
-  const { theme, vibration } = store.settings;
+  const { theme, vibration, motion } = store.settings;
   return (
     <main class="page">
       <h1>{t.settings.title}</h1>
@@ -22,6 +24,18 @@ export function Settings() {
             </label>
           ))}
         </div>
+      </fieldset>
+      <fieldset>
+        <legend>{t.settings.motion}</legend>
+        <div class="choice">
+          {motions.map((value) => (
+            <label key={value}>
+              <input type="radio" name="motion" checked={motion === value} onChange={() => setSettings({ motion: value })} />
+              <span>{t.settings.motions[value]}</span>
+            </label>
+          ))}
+        </div>
+        {motion === "system" && phoneIsCalm() && <p class="small">{t.settings.calm}</p>}
       </fieldset>
       {canVibrate && <label class="line-item">
         {t.settings.vibration}

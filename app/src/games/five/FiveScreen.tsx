@@ -4,6 +4,7 @@ import {
 } from "../../../../shared/five";
 import { GAME_NAMES } from "../../config/app";
 import { buzz } from "../../core/device";
+import { calm } from "../../core/motion";
 import { getPlay, markHelpSeen, putState, store } from "../../core/store";
 import { t } from "../../i18n/en";
 import { GameBar, NextButton } from "../../ui/Game";
@@ -14,7 +15,6 @@ import "./five.css";
 
 const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 const REVEAL_MS = 5 * 130 + 260;
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function FiveScreen({ date }: GameScreenProps) {
   const answer = wordFor(date);
@@ -92,7 +92,7 @@ export function FiveScreen({ date }: GameScreenProps) {
     : "";
 
   return (
-    <main class="game game-five five">
+    <main class={`game game-five five ${over && !busy ? "done" : ""}`}>
       <GameBar
         title={GAME_NAMES.five}
         sub={
@@ -107,7 +107,7 @@ export function FiveScreen({ date }: GameScreenProps) {
 
       <div class="board-area">
         <div class="board">
-          {Array.from({ length: MAX_GUESSES }, (_, row) => {
+          {Array.from({ length: over && !busy ? guesses.length : MAX_GUESSES }, (_, row) => {
             const typed = row === guesses.length && !busy;
             const word = guesses[row] ?? (typed ? draft : "");
             const marks = row < guesses.length ? markGuess(word, answer) : [];
@@ -192,7 +192,7 @@ function Result({ solved, count, answer, date }: { solved: boolean; count: numbe
       ) : (
         <p>{t.five.answer} <strong>{answer.toUpperCase()}</strong>.</p>
       )}
-      <NextButton date={date} />
+      <NextButton date={date} gameId="five" />
     </section>
   );
 }

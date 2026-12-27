@@ -100,9 +100,9 @@ export function judge(prompt: Prompt, input: string): Verdict | null {
 export const totalPoints = (list: Prompt[], answers: string[]): number =>
   answers.reduce((sum, answer, i) => sum + (judge(list[i], answer)?.points ?? 0), 0);
 
-/** A few rare answers the player did not give. */
-export const rarer = (prompt: Prompt, given: string | undefined, count = 3): string[] =>
+/** A few rare answers that score more than this tier. */
+export const rarer = (prompt: Prompt, given = 0, count = 3): string[] =>
   prompt.a
-    .filter(([forms, tier]) => tier >= 5 && forms.split("|")[0] !== given)
+    .filter(([, tier]) => tier >= 5 && tier > given)
     .slice(0, count)
     .map(([forms]) => forms.split("|")[0]);

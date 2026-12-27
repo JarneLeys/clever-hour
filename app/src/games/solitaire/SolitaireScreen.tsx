@@ -4,6 +4,7 @@ import {
 } from "../../../../shared/solitaire";
 import { GAME_NAMES } from "../../config/app";
 import { buzz } from "../../core/device";
+import { calm } from "../../core/motion";
 import { getPlay, putState } from "../../core/store";
 import { t } from "../../i18n/en";
 import { GameBar, NextButton } from "../../ui/Game";
@@ -103,7 +104,9 @@ export function SolitaireScreen({ date }: GameScreenProps) {
     return () => observer.disconnect();
   }, [over]);
 
-  const [moved, setMoved] = useState<Card[]>([]);
+  /** The cards leave the table before the result appears. */
+  const [party, setParty] = useState(false);
+  const partyFrom = useRef(0);
   const [shown, setShown] = useState<{ cards: Card[]; to: string } | null>(null);
   const [note, setNote] = useState("");
   const [finishing, setFinishing] = useState(false);
@@ -128,17 +131,20 @@ export function SolitaireScreen({ date }: GameScreenProps) {
   const act = (move: Entry): boolean => {
     const next = over ? null : step(game, move);
     if (!next) return false;
-    if (move !== "u") setMoved(cardsOf(move));
     setShown(null);
     setNote("");
     buzz(isWon(next.table) ? "good" : "tap");
+    if (isWon(next.table) && !calm()) {
+      partyFrom.current = Date.now();
+      setParty(true);
+    }
     save({ log: [...saved.log, move] });
     return true;
   };
 
   useEffect(() => {
     if (!finishing || over) return setFinishing(false);
-    const timer = setTimeout(() => act(finishMove(game.table)), 70);
+    const timer = setTimeout(() => act(finishMove(game.table)), calm() ? 40 : 110);
     return () => clearTimeout(timer);
   }, [finishing, saved.log]);
 
@@ -154,8 +160,85 @@ export function SolitaireScreen({ date }: GameScreenProps) {
   const drag = useRef<{ id: number; x: number; y: number; card: Card; cards: Card[]; from: string; on: boolean } | null>(null);
   const place = (card: Card, dx = 0, dy = 0) => {
     const el = refs.current[card];
-    if (el) el.style.transform = `translate(${spots[card].x + dx}px, ${spots[card].y + dy}px)`;
+    if (!el) return;
+    el.getAnimations?.().forEach((a) => a.cancel());
+    at.current[card] = { x: spots[card].x + dx, y: spots[card].y + dy, open: spots[card].open };
+    el.style.transform = `translate(${spots[card].x + dx}px, ${spots[card].y + dy}px)`;
   };
+
+  /** Where every card was drawn last, so each change can start from there. */
+  const at = useRef<{ x: number; y: number; open: boolean }[]>([]);
+  const measured = useRef("");
+
+  const settle = () => {
+    const sized = `${size.width}/${size.height}`;
+    if (!size.width) return;
+    // A new screen size, or coming back to a game: simply be there.
+    const first = !at.current.length;
+    const deal = first && !saved.log.length;
+    const still = calm() || !document.body.animate || (measured.current !== sized && !deal);
+    measured.current = sized;
+    const { stock, columns } = game.table;
+    const order = new Map<Card, number>();
+    if (deal) {
+      let n = 0;
+      for (let row = 0; row < 7; row++) for (let c = row; c < 7; c++) order.set(columns[c].cards[row], n++);
+    }
+    const recycled = spots.filter((spot, card) => at.current[card]?.open && !spot.open && stock.includes(card)).length > 1;
+
+    spots.forEach((spot, card) => {
+      const el = refs.current[card];
+      if (!el) return;
+      const running = el.getAnimations?.()[0];
+      let from = deal ? { x: col(6), y: 0, open: false } : at.current[card];
+      if (running && from) {
+        const now = new DOMMatrix(getComputedStyle(el).transform);
+        from = { ...from, x: now.m41, y: now.m42 };
+      }
+      running?.cancel();
+      at.current[card] = { x: spot.x, y: spot.y, open: spot.open };
+      el.style.transform = `translate(${spot.x}px, ${spot.y}px)`;
+      if (still || !from) return el.removeAttribute("data-up");
+
+      const way = Math.hypot(from.x - spot.x, from.y - spot.y);
+      const delay = deal ? (order.get(card) ?? 0) * 34 : recycled ? (stock.length - spot.z) * 9 : 0;
+      if (way > 1) {
+        el.setAttribute("data-up", "");
+        const glide = el.animate(
+          [{ transform: `translate(${from.x}px, ${from.y}px)` }, { transform: `translate(${spot.x}px, ${spot.y}px)` }],
+          { duration: 210 + Math.min(150, way * 0.45), delay, easing: "cubic-bezier(.25, .7, .25, 1)", fill: "backwards" },
+        );
+        glide.onfinish = () => el.removeAttribute("data-up");
+      } else el.removeAttribute("data-up");
+      if (from.open !== spot.open) {
+        // The card gets narrow, changes sides, and gets wide again.
+        const timing = { duration: 320, delay: delay + (way > 1 ? (deal ? 180 : 0) : 90), fill: "backwards" as const };
+        const [body] = el.children;
+        body.animate([{ transform: "scaleX(1)", easing: "ease-in" }, { transform: "scaleX(.02)", easing: "ease-out" }, { transform: "scaleX(1)" }], timing);
+        const [a, b] = spot.open ? [1, 0] : [0, 1];
+        body.lastElementChild!.animate([{ opacity: a }, { opacity: a, offset: 0.5 }, { opacity: b, offset: 0.5 }, { opacity: b }], timing);
+      }
+    });
+  };
+  useLayoutEffect(settle, [game, size.width, size.height]);
+
+  useEffect(() => {
+    if (!party) return;
+    // After the last card has landed, the piles jump off the table one card at a time.
+    const cards = refs.current.map((el, card) => ({ el, card })).filter((c) => c.el);
+    cards.sort((a, b) => rankOf(b.card) - rankOf(a.card) || suitOf(a.card) - suitOf(b.card));
+    const start = setTimeout(() => cards.forEach(({ el, card }, i) => {
+      const { x, y } = spots[card];
+      const side = (suitOf(card) - 1.5) * 26 + ((card * 47) % 90) - 45;
+      const at = (dx: number, dy: number, turn: number) => ({ transform: `translate(${x + dx}px, ${y + dy}px) rotate(${turn}deg)` });
+      el!.animate(
+        [{ ...at(0, 0, 0), easing: "cubic-bezier(.2, .6, .4, 1)" }, { ...at(side, -34, side / 5), offset: 0.28, easing: "cubic-bezier(.5, 0, .9, .6)" }, at(side * 3, size.height + 260, side * 1.6)],
+        { duration: 1050, delay: i * 26, fill: "both" },
+      );
+    }), 420);
+    const end = setTimeout(() => setParty(false), 420 + 51 * 26 + 800);
+    return () => (clearTimeout(start), clearTimeout(end));
+  }, [party]);
 
   const onDown = (e: PointerEvent) => {
     if (drag.current || finishing || over || e.button > 0) return;
@@ -196,11 +279,9 @@ export function SolitaireScreen({ date }: GameScreenProps) {
       }
       return;
     }
-    for (const card of d.cards) {
-      refs.current[card]?.classList.remove("drag");
-      place(card);
-    }
-    if (e.type !== "pointerup") return;
+    // The cards glide on from where the finger let go: to their new place, or back.
+    for (const card of d.cards) refs.current[card]?.classList.remove("drag");
+    if (e.type !== "pointerup") return settle();
     // Of all places the card overlaps, take the closest legal one.
     const x = spots[d.card].x + e.clientX - d.x;
     const y = spots[d.card].y + e.clientY - d.y;
@@ -208,10 +289,10 @@ export function SolitaireScreen({ date }: GameScreenProps) {
       ...(y < h * 0.8 ? [{ move: `${d.from}:f`, off: x < col(4) ? 0 : 9e9 }] : []),
       ...game.table.columns.map((_, i) => ({ move: `${d.from}:${i}${tail}`, off: y > top - h * 0.7 ? Math.abs(col(i) - x) : 9e9 })),
     ].filter((target) => target.off < w * 0.9 && play(game.table, target.move)).sort((a, b) => a.off - b.off);
-    if (targets.length) act(targets[0].move);
+    if (!targets.length || !act(targets[0].move)) settle();
   };
 
-  if (over)
+  if (over && !party)
     return (
       <main class="game game-solitaire sol">
         <GameBar title={GAME_NAMES.solitaire} />
@@ -224,7 +305,7 @@ export function SolitaireScreen({ date }: GameScreenProps) {
         <section class="panel result">
           <h2>{won ? s.won : s.lost}</h2>
           <p>{won ? s.wonText(game.moves, clock(saved.ms), game.hints) : s.lostText(cardsHome(game.table))}</p>
-          <NextButton date={date} />
+          <NextButton date={date} gameId="solitaire" />
         </section>
       </main>
     );
@@ -245,6 +326,7 @@ export function SolitaireScreen({ date }: GameScreenProps) {
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onUp}
+        onClick={() => party && Date.now() - partyFrom.current > 700 && setParty(false)}
       >
         {size.width > 0 && (
           <>
@@ -260,7 +342,7 @@ export function SolitaireScreen({ date }: GameScreenProps) {
                 ref={(el) => void (refs.current[card] = el)}
                 data-card={card}
                 class={`card ${spot.open ? "" : "back"} ${shown?.cards.includes(card) || (shown && shown.to === String(spot.from) && spot.count === 1) ? "glow" : ""}`}
-                style={{ transform: `translate(${spot.x}px, ${spot.y}px)`, zIndex: spot.z + (moved.includes(card) ? 60 : 0) }}
+                style={{ transform: `translate(${spot.x}px, ${spot.y}px)`, zIndex: spot.z, "--z": spot.z }}
                 {...(spot.open && spot.from
                   ? {
                       role: "button",
@@ -270,7 +352,7 @@ export function SolitaireScreen({ date }: GameScreenProps) {
                     }
                   : { "aria-hidden": true })}
               >
-                {spot.open && <CardFace card={card} />}
+                <CardFace card={card} />
               </div>
             ))}
             <button
@@ -287,9 +369,9 @@ export function SolitaireScreen({ date }: GameScreenProps) {
         {note && <p class="note" role="alert">{note}</p>}
       </div>
       <div class="tools">
-        <button disabled={!game.past.length || finishing} onClick={() => act("u")}><Icon name="undo" />{s.undo}</button>
-        <button disabled={finishing} onClick={giveHint}><Icon name="hint" />{s.hint}</button>
-        <button class={canFinish(game.table) ? "ready" : ""} disabled={!canFinish(game.table) || finishing} onClick={() => setFinishing(true)}><Icon name="finish" />{s.finish}</button>
+        <button disabled={!game.past.length || finishing || over} onClick={() => act("u")}><Icon name="undo" />{s.undo}</button>
+        <button disabled={finishing || over} onClick={giveHint}><Icon name="hint" />{s.hint}</button>
+        <button class={canFinish(game.table) ? "ready" : ""} disabled={!canFinish(game.table) || finishing || over} onClick={() => setFinishing(true)}><Icon name="finish" />{s.finish}</button>
       </div>
 
       <dialog ref={help} class="sheet" aria-labelledby="sol-help">
@@ -311,8 +393,9 @@ const SUITS = [
 const Suit = ({ suit }: { suit: number }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d={SUITS[suit]} /></svg>;
 
 const CardFace = ({ card }: { card: Card }) => (
-  <span class={`face ${isRed(card) ? "red" : ""}`}>
-    <b>{FACES[rankOf(card)]}</b><Suit suit={suitOf(card)} /><Suit suit={suitOf(card)} />
+  <span class="body">
+    <span class={`face ${isRed(card) ? "red" : ""}`}><b>{FACES[rankOf(card)]}</b><Suit suit={suitOf(card)} /><Suit suit={suitOf(card)} /></span>
+    <span class="cover" />
   </span>
 );
 const Face = ({ card, blank }: { card: Card; blank: boolean }) => <div class={blank ? "spot" : "card"}>{blank ? <Suit suit={suitOf(card)} /> : <CardFace card={card} />}</div>;

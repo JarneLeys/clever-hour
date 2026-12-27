@@ -2,12 +2,15 @@ import "@fontsource-variable/gabarito";
 import { Component, render, type ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
 import { APP_NAME } from "./config/app";
+import { calm, watchMotion } from "./core/motion";
+import { watchRanking } from "./core/ranking";
 import { listenToBackButton, setBars, setUpWeb } from "./core/device";
 import { watchUpdates } from "./core/update";
-import { checkDay, go, start, useStore } from "./core/store";
+import { checkDay, openTab, start, touch, useStore } from "./core/store";
 import { gameById } from "./games/registry";
 import { t } from "./i18n/en";
 import { Home } from "./screens/Home";
+import { Ranking } from "./screens/Ranking";
 import { Credits, Settings } from "./screens/Settings";
 import "./styles.css";
 
@@ -44,6 +47,8 @@ function Root() {
     return () => systemDark.removeEventListener("change", apply);
   }, [settings.theme, route]);
 
+  document.documentElement.dataset.motion = calm() ? "off" : "on";
+
   if (!ready) return <main class="page center"><p>{t.loading}</p></main>;
   if (route.name === "game") {
     const { Screen } = gameById(route.gameId);
@@ -52,17 +57,19 @@ function Root() {
   if (route.name === "credits") return <Credits />;
   return (
     <>
-      {route.name === "home" ? <Home /> : <Settings />}
+      {route.name === "home" ? <Home /> : route.name === "ranking" ? <Ranking /> : <Settings />}
       <nav class="tabs">
-        <button aria-current={route.name === "home" ? "page" : undefined} onClick={() => route.name !== "home" && history.back()}>{t.nav.today}</button>
-        <button aria-current={route.name === "settings" ? "page" : undefined} onClick={() => route.name !== "settings" && go({ name: "settings" })}>{t.nav.settings}</button>
+        {(["home", "ranking", "settings"] as const).map((name) => (
+          <button key={name} aria-current={route.name === name ? "page" : undefined} onClick={() => openTab(name)}>{t.nav[name]}</button>
+        ))}
       </nav>
     </>
   );
 }
 
 render(<Guard><Root /></Guard>, document.getElementById("app")!);
-start();
+start().then(watchRanking);
+watchMotion(touch);
 listenToBackButton();
 setUpWeb();
 watchUpdates();

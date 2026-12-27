@@ -61,7 +61,7 @@ export function OnThisDayScreen({ date }: GameScreenProps) {
       </div>
       <section class="panel">
         {saved ? (
-          <NextButton date={date} />
+          <NextButton date={date} gameId="on-this-day" />
         ) : (
           <>
             <h2><label for="year">{t.onThisDay.question}</label></h2>

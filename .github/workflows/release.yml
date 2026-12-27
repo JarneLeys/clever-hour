@@ -13,7 +13,31 @@ env:
   BUILD_NUMBER: ${{ github.run_number }}
 
 jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      api: ${{ steps.deploy.outputs.api }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: Test the ranking with simulated players
+        working-directory: server
+        run: |
+          npm ci
+          npm run check
+          npm test
+      - name: Put the ranking online
+        id: deploy
+        working-directory: server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node deploy.mjs
+
   apk:
+    needs: server
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -50,6 +74,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: cp clever-hour.apk "clever-hour-$APP_VERSION.apk" && gh release create "v$APP_VERSION" clever-hour.apk "clever-hour-$APP_VERSION.apk" --target "$GITHUB_SHA" --title "Clever Hour $APP_VERSION" --notes "Test version. Install it over the previous one to keep your progress."
       - name: Build the download site
+        env:
+          API_URL: ${{ needs.server.outputs.api }}
         run: APK_FILE=clever-hour.apk node site/build.mjs
       - uses: actions/upload-pages-artifact@v5
         with: { path: site/dist }

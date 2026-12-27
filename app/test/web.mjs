@@ -70,7 +70,7 @@ for (const device of ["iPhone SE", "iPhone 15 Pro"]) {
   check(`${device}: answer field has focus`, await page.evaluate(() => document.activeElement?.tagName === "INPUT"));
   await page.keyboard.type("not an answer");
   await page.keyboard.press("Enter");
-  check(`${device}: answer is judged`, await page.getByText("Not on our list").isVisible());
+  check(`${device}: wrong answer is refused`, (await page.getByText("is not on our list").isVisible()) && (await page.locator(".type input").isVisible()));
   await shot("deep-cut");
   await page.goBack();
 

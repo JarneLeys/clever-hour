@@ -1,5 +1,7 @@
 .five { --tile: min(58px, calc((100vw - 60px) / 5), calc((100vh - var(--top) - var(--bottom) - 312px) / 6)); }
 @supports (height: 1dvh) { .five { --tile: min(58px, calc((100vw - 60px) / 5), calc((100dvh - var(--top) - var(--bottom) - 312px) / 6)); } }
+/* The result needs more room than the keyboard, so the board shrinks. */
+.five.done { --tile: clamp(17px, calc((100vh - var(--top) - var(--bottom) - 455px) / 6), 48px); }
 .board-area { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; }
 .board { display: grid; gap: 7px; }
 .row { display: flex; gap: 7px; }

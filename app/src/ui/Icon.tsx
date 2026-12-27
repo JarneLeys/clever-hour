@@ -3,7 +3,7 @@ const line = { fill: "none", stroke: "currentColor", "stroke-width": 2.5, "strok
 /** All icons are drawn for this app. */
 const icons = {
   "on-this-day": <g {...line}><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 2v5M16 2v5" /></g>,
-  "deep-cut": <path {...line} d="M3 5h18M6 11h12M9 17h6M12 22v0" />,
+  "deep-cut": <path {...line} d="M12 2c4 3 5 7 5 11l-2 4H9l-2-4c0-4 1-8 5-11ZM7 12l-3 3v4l4-2M17 12l3 3v4l-4-2M12 20v2M12 9v0" />,
   five: <g {...line} stroke-width="2"><rect x="1.500" y="7" width="6" height="10" rx="1" /><rect x="9" y="7" width="6" height="10" rx="3" /><rect x="16.500" y="7" width="6" height="10" rx="1" /></g>,
   solitaire: <path fill="currentColor" d="M12 2c5 6 9 8 9 12a4.500 4.500 0 0 1-7.500 3.300L15 22H9l1.500-4.700A4.500 4.500 0 0 1 3 14c0-4 4-6 9-12Z" />,
   back: <path {...line} d="M20 12H5M11 5l-7 7 7 7" />,
@@ -11,6 +11,8 @@ const icons = {
   check: <path {...line} stroke-width="3.500" d="M4 13l5 5L20 6" />,
   empty: <circle {...line} cx="12" cy="12" r="8" />,
   half: <g><circle {...line} cx="12" cy="12" r="8" /><path fill="currentColor" d="M12 4a8 8 0 0 0 0 16Z" /></g>,
+  ranking: <path {...line} d="M3 21v-7h6v7M9 21V8h6v13M15 21v-10h6v10M2 21h20M12 5V3" />,
+  launch: <path {...line} d="M12 20V4M5 11l7-7 7 7" />,
   undo: <path {...line} d="M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2" transform="translate(0 -3)" />,
   hint: <g {...line}><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.700c.700.600 1 1.300 1 2.300h6c0-1 .300-1.700 1-2.300A7 7 0 0 0 12 2Z" /></g>,
   finish: <path {...line} d="M4 6l7 6-7 6ZM13 6l7 6-7 6Z" />,
