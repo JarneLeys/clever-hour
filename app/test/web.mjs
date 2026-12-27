@@ -29,6 +29,10 @@ const browser = await playwright[engine].launch({ executablePath: process.env.BR
 for (const device of ["iPhone SE", "iPhone 15 Pro"]) {
   const { defaultBrowserType, ...options } = playwright.devices[device];
   const context = await browser.newContext(options);
+  // The test never talks to the real website or ranking.
+  const json = (body) => (route) => route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
+  await context.route("https://jarneleys.github.io/**", json({ version: "0.0.0", apk: "", api: "https://ranking.test" }));
+  await context.route("https://ranking.test/**", json({ google: true }));
   const page = await context.newPage();
   page.on("pageerror", (e) => check(`${device}: ${e.message}`, false));
   const shot = (name) => page.screenshot({ path: join(shots, `${engine}-${device.replaceAll(" ", "-")}-${name}.png`) });
@@ -64,6 +68,9 @@ for (const device of ["iPhone SE", "iPhone 15 Pro"]) {
   check(`${device}: year is revealed`, await page.locator(".year").isVisible());
   await shot("on-this-day");
   await page.goBack();
+  check(`${device}: offers to save progress`, await page.getByText("Continue with Google").waitFor({ timeout: 5000 }).then(() => true, () => false));
+  await shot("save");
+  await page.getByText("Not now").tap();
 
   await page.locator(".quarter.game-deep-cut").tap();
   await page.getByText("Start", { exact: true }).tap();
