@@ -55,7 +55,7 @@ jobs:
         with: { path: site/dist }
 
   iphone:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -67,7 +67,7 @@ jobs:
           npm ci
           npm run build
           node ../site/build.mjs
-          npx playwright install webkit
+          npx playwright install --with-deps webkit
           node test/web.mjs webkit
       - uses: actions/upload-artifact@v7
         if: always()
