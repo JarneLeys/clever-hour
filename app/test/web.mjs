@@ -41,11 +41,11 @@ for (const device of ["iPhone SE", "iPhone 15 Pro"]) {
   check(`${device}: site offers iPhone, not the APK`, (await page.getByText("Open on iPhone", { exact: true }).isVisible()) && !(await page.getByText("Download for Android").isVisible()));
   await shot("site");
   await page.getByText("Open on iPhone", { exact: true }).click();
-  await page.getByText("Play Five").waitFor();
+  await page.locator(".quarter.game-five").waitFor();
   check(`${device}: Home Screen hint`, await page.locator(".hint").evaluate((el) => el.getBoundingClientRect().bottom <= document.querySelector(".tabs").getBoundingClientRect().top));
   await page.waitForTimeout(500);
   await shot("home");
-  await page.getByText("Play Five").tap();
+  await page.locator(".quarter.game-five").tap();
   await page.getByText("Got it").tap();
   for (const key of [..."stair", "enter"]) await page.locator(`[data-key=${key}]`).tap();
   await page.waitForTimeout(1300);
@@ -56,8 +56,35 @@ for (const device of ["iPhone SE", "iPhone 15 Pro"]) {
   await shot("five");
   await page.goBack();
   await page.getByText("Continue Five").waitFor();
+
+  await page.locator(".quarter.game-on-this-day").tap();
+  await page.getByLabel("One year later").tap();
+  check(`${device}: year picker`, (await page.locator("output").innerText()) === "1801");
+  await page.getByText("Lock it in").tap();
+  check(`${device}: year is revealed`, await page.locator(".year").isVisible());
+  await shot("on-this-day");
+  await page.goBack();
+
+  await page.locator(".quarter.game-deep-cut").tap();
+  await page.getByText("Start", { exact: true }).tap();
+  check(`${device}: answer field has focus`, await page.evaluate(() => document.activeElement?.tagName === "INPUT"));
+  await page.keyboard.type("not an answer");
+  await page.keyboard.press("Enter");
+  check(`${device}: answer is judged`, await page.getByText("Not on our list").isVisible());
+  await shot("deep-cut");
+  await page.goBack();
+
+  await page.locator(".quarter.game-solitaire").tap();
+  await page.locator(".stock").tap();
+  check(`${device}: card is drawn`, (await page.locator(".bar p").innerText()).startsWith("1 move"));
+  const table = await page.locator(".table").boundingBox();
+  const cards = await page.locator(".card").evaluateAll((all) => Math.max(...all.map((el) => el.getBoundingClientRect().right)));
+  check(`${device}: cards fit the screen`, table.height > 300 && cards <= page.viewportSize().width);
+  await shot("solitaire");
+  await page.goBack();
+  await page.locator(".home").waitFor();
   await page.reload();
-  check(`${device}: progress kept`, await page.getByText("Continue Five").waitFor({ timeout: 5000 }).then(() => true, () => false));
+  check(`${device}: progress kept`, await page.locator(".quarter.game-five.playing").waitFor({ timeout: 5000 }).then(() => true, () => false));
   if (device === "iPhone SE") {
     const cached = await page.evaluate(() => Promise.race([navigator.serviceWorker?.ready.then(() => true), new Promise((r) => setTimeout(() => r(false), 8000))]));
     check(`${device}: service worker ready`, cached === true);
@@ -66,7 +93,7 @@ for (const device of ["iPhone SE", "iPhone 15 Pro"]) {
     server.closeAllConnections();
     await new Promise((ok) => server.close(ok));
     await page.reload().catch(() => {});
-    check(`${device}: opens without a server`, await page.getByText("Continue Five").waitFor({ timeout: 5000 }).then(() => true, () => false));
+    check(`${device}: opens without a server`, await page.locator(".quarter.game-five.playing").waitFor({ timeout: 5000 }).then(() => true, () => false));
   }
   await context.close();
 }

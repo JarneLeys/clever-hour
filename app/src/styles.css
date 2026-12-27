@@ -1,6 +1,7 @@
 :root {
   --ground: #ffcf4d; --ink: #231a12; --card: #fff; --soft: #5a4a30; --hub: #231a12; --hub-ink: #fff; --line: #b88a1d;
   --five: #0b5a41; --five-deep: #08432f; --five-line: #4f8c76; --five-pale: #bfe3cf;
+  --otd: #c23018; --otd-deep: #9c2310; --cut: #1a4b98; --cut-deep: #123670; --sol: #872350; --sol-deep: #6b1a3f;
   --butter: #ffcf4d; --tomato: #c23018;
   --top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
   --bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
@@ -12,7 +13,10 @@
 }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 html { background: var(--ground); }
+html[data-screen="on-this-day"] { background: var(--otd); }
+html[data-screen="deep-cut"] { background: var(--cut); }
 html[data-screen="five"] { background: var(--five); }
+html[data-screen="solitaire"] { background: var(--sol); }
 html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 body { margin: 0; color: var(--ink); font: 500 17px/1.4 "Gabarito Variable", "Trebuchet MS", sans-serif; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 #app { max-width: 480px; margin: 0 auto; height: 100vh; height: 100dvh; display: flex; flex-direction: column; padding-top: var(--top); }
@@ -22,9 +26,39 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .big { width: 100%; min-height: 62px; border-radius: 31px; background: var(--ink); color: var(--ground); font-size: 21px; font-weight: 800; transition: transform .12s; }
-.big.game-five { background: var(--five); color: #fff; }
+.big[class*="game-"] { background: var(--g); color: #fff; }
 .big:active, .quarter:active { transform: scale(.975); }
 .round { width: 48px; height: 48px; flex: none; border-radius: 50%; background: rgba(0, 0, 0, .1); font-size: 23px; font-weight: 800; display: grid; place-items: center; }
+
+/* Every game brings its own color. */
+.game-on-this-day { --g: var(--otd); --g-deep: var(--otd-deep); --g-pale: #f7cfc4; --g-text: var(--otd); }
+.game-deep-cut { --g: var(--cut); --g-deep: var(--cut-deep); --g-pale: #c8d8f1; --g-text: var(--cut); }
+.game-five { --g: var(--five); --g-deep: var(--five-deep); --g-pale: #bfe3cf; --g-text: var(--five); }
+.game-solitaire { --g: var(--sol); --g-deep: var(--sol-deep); --g-pale: #eec9da; --g-text: var(--sol); }
+[data-theme="dark"] .game-on-this-day { --g-text: #ff9d86; --g-pale: #55261f; }
+[data-theme="dark"] .game-deep-cut { --g-text: #9cc0ff; --g-pale: #21427c; }
+[data-theme="dark"] .game-five { --g-text: #8fd6b6; --g-pale: #1d4a43; }
+[data-theme="dark"] .game-solitaire { --g-text: #f3a6c6; --g-pale: #552041; }
+.game { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--g); color: #fff; }
+.game :focus-visible { outline-color: var(--butter); }
+.bar { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px 0; text-align: center; }
+.bar h1 { font-size: 28px; line-height: 1; font-weight: 800; }
+.bar p { margin-top: 3px; font-size: 15px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.game .round { background: var(--g-deep); }
+.panel { background: #fff; color: #231a12; border-radius: 26px 26px 0 0; padding: 20px 16px calc(18px + var(--bottom)); }
+.panel :focus-visible, .sheet :focus-visible { outline-color: #231a12; }
+.panel .big, .sheet .big { background: var(--g); color: #fff; }
+.sheet { width: calc(100% - 32px); max-width: 420px; max-height: calc(100% - 48px); overflow-y: auto; padding: 24px 20px 20px; border: 0; border-radius: 26px; background: #fff; color: #231a12; }
+.sheet::backdrop { background: rgba(20, 12, 8, .65); }
+.sheet h2 { font-size: 26px; line-height: 1.1; font-weight: 800; }
+.sheet p { margin: 10px 0 16px; }
+.quiet { width: 100%; min-height: 48px; margin-top: 8px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.note { position: absolute; top: -50px; z-index: 1; padding: 10px 18px; border-radius: 22px; background: #231a12; color: #fff; font-weight: 700; }
+.result { text-align: center; animation: rise .3s ease-out; }
+.result h2 { font-size: 34px; line-height: 1.1; font-weight: 800; }
+.result p { margin: 4px 0 18px; font-size: 19px; }
+@keyframes shake { 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+@keyframes rise { from { transform: translateY(40px); } }
 
 /* Home */
 .home { flex: 1; display: flex; flex-direction: column; padding: 16px 16px 0; min-height: 0; overflow-y: auto; }
@@ -43,11 +77,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .quarter:nth-child(4) { border-radius: 14px 14px 100% 14px; }
 .quarter .name { font-size: 20px; line-height: 1; font-weight: 800; }
 .quarter .state { display: flex; align-items: center; gap: 4px; font-size: 15px; line-height: 1.15; }
-.quarter.soon { background: transparent; border: 3px dashed var(--line); color: var(--soft); }
-.quarter.game-five { --c: var(--five); }
-[data-theme="dark"] .quarter.game-five { --c: #8fd6b6; --five-pale: #1d4a43; }
-.quarter.playing { background: linear-gradient(to top, var(--five-pale) var(--fill), var(--card) var(--fill)); }
-.quarter.done, [data-theme="dark"] .quarter.done { background: var(--five); border-color: var(--five); color: #fff; }
+.quarter.none { background: transparent; border: 3px dashed var(--line); color: var(--soft); }
+.quarter[class*="game-"] { --c: var(--g-text); }
+.quarter.playing { background: linear-gradient(to top, var(--g-pale) var(--fill), var(--card) var(--fill)); }
+.quarter.done { background: var(--g); border-color: var(--g); color: #fff; }
 .hub { position: absolute; left: 50%; top: 50%; width: 25%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 6px solid var(--ground); background: var(--hub); color: var(--hub-ink); display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .hub strong { font-size: 26px; line-height: 1; font-weight: 800; }
 .hub span { font-size: 13px; line-height: 1.1; font-weight: 700; }

@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "check": "tsc",
-    "content": "node ../content/scripts/build-five.mjs"
+    "content": "node ../content/scripts/build-five.mjs && node ../content/scripts/build-deep-cut.mjs && node ../content/scripts/build-on-this-day.mjs"
   },
   "license": "UNLICENSED",
   "dependencies": {
@@ -26,7 +26,8 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2",
-    "wordlist-english": "^1.2.1"
+    "wordlist-english": "^1.2.1",
+    "world-countries": "^5.1.0"
   },
   "type": "module",
   "private": true

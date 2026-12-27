@@ -42,6 +42,8 @@ export function Credits() {
       <button class="round" aria-label={t.back} onClick={back}><Icon name="back" /></button>
       <h1>{c.title}</h1>
       <h2>{c.words}</h2><p>{c.wordsText}</p>
+      <h2>{c.facts}</h2><p>{c.factsText}</p>
+      <h2>{c.questions}</h2><p>{c.questionsText}</p>
       <h2>{c.font}</h2><p>{c.fontText}</p>
       <h2>{c.code}</h2><p>{c.codeText}</p>
     </main>

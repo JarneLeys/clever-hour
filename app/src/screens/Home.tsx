@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { msToMidnight, type Day } from "../../../shared/days";
 import { APP_NAME, GAME_NAMES, type GameId } from "../config/app";
 import { needsHomeScreen } from "../core/device";
-import { currentStreak, getPlay, go, store } from "../core/store";
+import { currentStreak, getPlay, go, nextGame, store } from "../core/store";
 import { activeGames, dial } from "../games/registry";
 import { t } from "../i18n/en";
 import { Icon } from "../ui/Icon";
@@ -17,8 +17,7 @@ export function Home() {
   const games = activeGames(today);
   const doneCount = games.filter((g) => getPlay(today, g.id)?.status === "done").length;
   const allDone = doneCount === games.length;
-  const next =
-    games.find((g) => getPlay(today, g.id)?.status === "playing") ?? games.find((g) => !getPlay(today, g.id));
+  const next = nextGame();
   const { days, full } = currentStreak();
 
   return (
@@ -53,7 +52,7 @@ export function Home() {
         ) : (
           next && (
             <>
-              <p class="line">{getPlay(today, next.id) ? t.home.waiting : t.home.fresh}</p>
+              <p class="line">{getPlay(today, next.id) ? t.home.waiting : doneCount ? t.home.upNext : t.home.fresh}</p>
               <button class={`big game-${next.id}`} onClick={() => go({ name: "game", gameId: next.id, date: today })}>
                 {(getPlay(today, next.id) ? t.home.resume : t.home.play)(GAME_NAMES[next.id])}
               </button>
@@ -73,10 +72,10 @@ function Quarter({ id }: { id: GameId }) {
 
   if (!game)
     return (
-      <div class="quarter soon">
+      <div class="quarter none">
         <Icon name={id} size={30} />
         {name}
-        <span class="state">{t.home.soon}</span>
+        <span class="state">{t.home.none}</span>
       </div>
     );
 

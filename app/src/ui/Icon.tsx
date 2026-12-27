@@ -11,6 +11,9 @@ const icons = {
   check: <path {...line} stroke-width="3.500" d="M4 13l5 5L20 6" />,
   empty: <circle {...line} cx="12" cy="12" r="8" />,
   half: <g><circle {...line} cx="12" cy="12" r="8" /><path fill="currentColor" d="M12 4a8 8 0 0 0 0 16Z" /></g>,
+  undo: <path {...line} d="M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2" transform="translate(0 -3)" />,
+  hint: <g {...line}><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.700c.700.600 1 1.300 1 2.300h6c0-1 .300-1.700 1-2.300A7 7 0 0 0 12 2Z" /></g>,
+  finish: <path {...line} d="M4 6l7 6-7 6ZM13 6l7 6-7 6Z" />,
   star: <path fill="currentColor" d="M12 2l3 6.700 7.200.800-5.400 4.900 1.500 7.100L12 17.900l-6.300 3.600 1.500-7.100L1.800 9.500 9 8.700Z" />,
 };
 

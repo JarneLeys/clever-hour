@@ -19,12 +19,19 @@ npm install
 npm run dev       # play in the browser
 npm test          # rules, days, streak
 npm run check     # types
-npm run content   # rebuild the word data after editing content/sources
+npm run content   # rebuild and check the puzzle data after editing content/sources
 ```
 
 The app name and game names live in `app/src/config/app.ts` (the Android label is in `app/capacitor.config.json` and `app/android/app/src/main/res/values/strings.xml`). All interface text lives in `app/src/i18n/en.ts`.
 
-`shared/data/five-solutions.json` is append-only. Never reorder it, or past days get a different word.
+Data in `shared/data` is append-only: never reorder it, or past days get different puzzles.
+
+- **On This Day**: `content/sources/on-this-day.txt`, one block per date. Dates without a block leave the game out that day.
+- **Deep Cut**: `content/sources/deep-cut.txt` and `deep-cut-base.txt`. Rarity is an estimate from the order of the answers.
+- **Five**: `content/sources/five-picks.txt`.
+- **Solitaire**: seeds proven solvable by `content/scripts/solve-klondike.c`. The tests replay all solutions with the app's own rules.
+
+To add a game, build a module in `app/src/games` and add it to `registry.ts`.
 
 iPhone uses the web version in `site/dist/play`, added to the Home Screen. `node test/web.mjs webkit` plays it in Safari's engine.
 

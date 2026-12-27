@@ -120,6 +120,19 @@ export function go(route: Route) {
   show(route);
 }
 
+/** From one game straight to the next, so that "back" still leads home. */
+export function goNext(route: Route) {
+  history.replaceState(route, "");
+  show(route);
+}
+
+/** The game to offer next today: one in progress first, then a new one. */
+export function nextGame() {
+  const games = activeGames(store.today);
+  const status = (id: GameId) => getPlay(store.today, id)?.status;
+  return games.find((g) => status(g.id) === "playing") ?? games.find((g) => !status(g.id));
+}
+
 export const back = () => history.back();
 
 addEventListener("popstate", (event) => show((event.state as Route) ?? { name: "home" }));

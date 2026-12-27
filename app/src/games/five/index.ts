@@ -11,6 +11,7 @@ export interface FiveState {
 export const five: GameModule<string, FiveState> = {
   id: "five",
   activeFrom: FIRST_DAY,
+  has: () => true,
   load: wordFor,
   status: (answer, { guesses }) => (isOver(guesses, answer) ? "done" : "playing"),
   score: (answer, { guesses }) => fiveScore(guesses, answer),

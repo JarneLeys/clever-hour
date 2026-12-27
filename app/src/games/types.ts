@@ -11,6 +11,8 @@ export interface GameModule<Puzzle = unknown, State = unknown> {
   id: GameId;
   /** First day this game is part of the daily set. */
   activeFrom: Day;
+  /** Is there a puzzle for this day? */
+  has(date: Day): boolean;
   load(date: Day): Puzzle;
   status(puzzle: Puzzle, state: State): "playing" | "done";
   /** Comparable result for one day. Higher is always better. */

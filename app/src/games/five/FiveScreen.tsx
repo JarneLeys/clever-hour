@@ -4,8 +4,9 @@ import {
 } from "../../../../shared/five";
 import { GAME_NAMES } from "../../config/app";
 import { buzz } from "../../core/device";
-import { back, getPlay, markHelpSeen, putState, store } from "../../core/store";
+import { getPlay, markHelpSeen, putState, store } from "../../core/store";
 import { t } from "../../i18n/en";
+import { GameBar, NextButton } from "../../ui/Game";
 import { Icon } from "../../ui/Icon";
 import type { GameScreenProps } from "../types";
 import type { FiveState } from ".";
@@ -91,21 +92,18 @@ export function FiveScreen({ date }: GameScreenProps) {
     : "";
 
   return (
-    <main class="five">
-      <header class="bar">
-        <button class="round" aria-label={t.back} onClick={back}><Icon name="back" /></button>
-        <div>
-          <h1>{GAME_NAMES.five}</h1>
-          <p>
-            {over && !busy
-              ? isSolved(guesses, answer)
-                ? t.five.solvedShort(guesses.length)
-                : t.five.missedShort
-              : t.five.progress(Math.min(shown.length + 1, MAX_GUESSES), MAX_GUESSES)}
-          </p>
-        </div>
-        <button class="round" aria-label={t.five.help.open} onClick={() => help.current?.showModal()}>?</button>
-      </header>
+    <main class="game game-five five">
+      <GameBar
+        title={GAME_NAMES.five}
+        sub={
+          over && !busy
+            ? isSolved(guesses, answer)
+              ? t.five.solvedShort(guesses.length)
+              : t.five.missedShort
+            : t.five.progress(Math.min(shown.length + 1, MAX_GUESSES), MAX_GUESSES)
+        }
+        onHelp={() => help.current?.showModal()}
+      />
 
       <div class="board-area">
         <div class="board">
@@ -127,7 +125,7 @@ export function FiveScreen({ date }: GameScreenProps) {
       <p class="sr" aria-live="polite">{announce}</p>
 
       {over && !busy ? (
-        <Result solved={isSolved(guesses, answer)} count={guesses.length} answer={answer} />
+        <Result solved={isSolved(guesses, answer)} count={guesses.length} answer={answer} date={date} />
       ) : (
         <div class="keys">
           {ROWS.map((letters, r) => (
@@ -185,16 +183,16 @@ const Tile = ({ letter, mark, turning, index }: TileProps) => (
   </span>
 );
 
-function Result({ solved, count, answer }: { solved: boolean; count: number; answer: string }) {
+function Result({ solved, count, answer, date }: { solved: boolean; count: number; answer: string; date: string }) {
   return (
-    <section class="result">
+    <section class="panel result">
       <h2>{solved ? t.five.praise[count - 1] : t.five.lost}</h2>
       {solved ? (
         <p>{t.five.solved(count)}</p>
       ) : (
         <p>{t.five.answer} <strong>{answer.toUpperCase()}</strong>.</p>
       )}
-      <button class="big" onClick={back}>{t.five.toDial}</button>
+      <NextButton date={date} />
     </section>
   );
 }
