@@ -2,6 +2,8 @@ import { useEffect, useState } from "preact/hooks";
 import { msToMidnight, type Day } from "../../../shared/days";
 import { APP_NAME, GAME_NAMES, type GameId } from "../config/app";
 import { needsHomeScreen } from "../core/device";
+import { refresh } from "../core/ranking";
+import { dayText, share } from "../core/share";
 import { currentStreak, getPlay, go, nextGame, store } from "../core/store";
 import { installUpdate } from "../core/update";
 import { activeGames, dial } from "../games/registry";
@@ -29,10 +31,10 @@ export function Home() {
           <p>{longDate(today)}</p>
         </div>
         {days > 0 && (
-          <span class="streak" aria-label={t.home.streakLabel(days, full)}>
+          <button class="streak" aria-label={`${t.home.streakLabel(days, full)} ${t.badges.title}`} onClick={() => go({ name: "badges" })}>
             {full && <Icon name="star" size={16} />}
             {t.home.streak(days)}
-          </span>
+          </button>
         )}
       </header>
 
@@ -51,6 +53,7 @@ export function Home() {
         {allDone ? (
           <>
             <p class="line">{t.home.allDone}</p>
+            <ShareDay big />
             <Countdown />
           </>
         ) : (
@@ -60,12 +63,25 @@ export function Home() {
               <button class={`big game-${next.id}`} onClick={() => go({ name: "game", gameId: next.id, date: today })}>
                 {(getPlay(today, next.id) ? t.home.resume : t.home.play)(GAME_NAMES[next.id])}
               </button>
+              {doneCount > 0 && <ShareDay />}
             </>
           )
         )}
         {needsHomeScreen && <p class="hint">{t.home.addToHome}</p>}
       </div>
     </main>
+  );
+}
+
+/** Your day as a message, without answers. */
+function ShareDay({ big = false }: { big?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  // The place has to be known before the tap, because sharing has to start during it.
+  useEffect(() => void refresh(store.today), []);
+  return (
+    <button class={big ? "big" : "quiet"} onClick={async () => setCopied((await share(dayText(store.today))) === "copied")}>
+      <Icon name="share" size={20} />{copied ? t.share.copied : big ? t.share.day : t.share.soFar}
+    </button>
   );
 }
 

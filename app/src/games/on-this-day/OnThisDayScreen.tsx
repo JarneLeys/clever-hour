@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { FIRST_YEAR, sourceUrl, storyFor, yearScore } from "../../../../shared/on-this-day";
+import { FIRST_YEAR, sourceUrl, storyFor, yearScore, type Story } from "../../../../shared/on-this-day";
 import { GAME_NAMES } from "../../config/app";
 import { buzz } from "../../core/device";
 import { getPlay, putState } from "../../core/store";
@@ -9,10 +9,10 @@ import type { GameScreenProps } from "../types";
 import type { OnThisDayState } from ".";
 import "./on-this-day.css";
 
-export function OnThisDayScreen({ date }: GameScreenProps) {
-  const story = storyFor(date)!;
-  const saved = getPlay(date, "on-this-day")?.state as OnThisDayState | undefined;
-  const lastYear = Number(date.slice(0, 4)) - 1;
+export function OnThisDayScreen({ date, round }: GameScreenProps) {
+  const story = (round?.puzzle as Story | undefined) ?? storyFor(date)!;
+  const saved = (round ? round.state : getPlay(date, "on-this-day")?.state) as OnThisDayState | undefined;
+  const lastYear = Number((round?.day ?? date).slice(0, 4)) - 1;
   const [year, setYear] = useState(1800);
   const move = (by: number) => setYear((y) => Math.min(lastYear, Math.max(FIRST_YEAR, y + by)));
   const [month, day] = new Intl.DateTimeFormat(t.locale, { month: "long", day: "numeric", timeZone: "UTC" })
@@ -21,13 +21,15 @@ export function OnThisDayScreen({ date }: GameScreenProps) {
   const off = saved ? Math.abs(saved.guess - story.y) : 0;
 
   const lock = () => {
-    putState(date, "on-this-day", { guess: year } satisfies OnThisDayState);
+    const state = { guess: year } satisfies OnThisDayState;
+    if (round) round.put(state);
+    else putState(date, "on-this-day", state);
     buzz(Math.abs(year - story.y) <= 10 ? "good" : "tap");
   };
 
   return (
     <main class="game game-on-this-day otd">
-      <GameBar title={GAME_NAMES["on-this-day"]} />
+      <GameBar title={GAME_NAMES["on-this-day"]} sub={round?.sub} />
       <div class="scroll">
         <article class="leaf">
           <div class="date" aria-hidden="true"><span>{month}</span><strong>{day}</strong></div>
@@ -45,7 +47,7 @@ export function OnThisDayScreen({ date }: GameScreenProps) {
             </div>
           )}
         </article>
-        {saved && (
+        {saved && !round && (
           <section class="more">
             <h2>{t.onThisDay.also(`${month} ${day}`)}</h2>
             <ul>
@@ -60,7 +62,7 @@ export function OnThisDayScreen({ date }: GameScreenProps) {
         )}
       </div>
       <section class="panel">
-        {saved ? (
+        {saved ? round ? round.footer : (
           <NextButton date={date} gameId="on-this-day" />
         ) : (
           <>

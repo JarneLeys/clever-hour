@@ -17,6 +17,7 @@ export const onThisDay: GameModule<Story, OnThisDayState> = {
   score: (story, { guess }) => yearScore(guess, story.y),
   proof: ({ guess }) => ({ guess }),
   scoreLabel: t.points,
+  shareLine: t.points,
   progress: () => 1,
   summary: (story, { guess }) => t.points(yearScore(guess, story.y)),
   Screen: OnThisDayScreen,

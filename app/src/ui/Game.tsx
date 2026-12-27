@@ -5,6 +5,7 @@ import { useEffect } from "preact/hooks";
 import { isActiveDay, pointsFor } from "../../../shared/ranking";
 import type { GameId } from "../config/app";
 import { refresh } from "../core/ranking";
+import { ordinal } from "../core/words";
 import { back, getPlay, goNext, nextGame, store } from "../core/store";
 import { t } from "../i18n/en";
 import { Icon } from "./Icon";
@@ -30,11 +31,6 @@ export const GameBar = ({ title, sub, onHelp }: BarProps) => (
 export function NextButton({ date, gameId }: { date: Day; gameId: GameId }) {
   return <><RankLine date={date} gameId={gameId} /><Onward date={date} /></>;
 }
-
-export const ordinal = (n: number) => {
-  const end = { one: "st", two: "nd", few: "rd", other: "th" } as Record<string, string>;
-  return `${n}${end[new Intl.PluralRules("en", { type: "ordinal" }).select(n)]}`;
-};
 
 /** The small reward after a game: your place among everybody who finished it. */
 function RankLine({ date, gameId }: { date: Day; gameId: GameId }) {

@@ -53,9 +53,10 @@ function layout(game: Game, width: number, height: number) {
   return { w, h, col, top, spots };
 }
 
-export function SolitaireScreen({ date }: GameScreenProps) {
-  const seed = seedFor(date);
-  const saved = (getPlay(date, "solitaire")?.state as SolitaireState | undefined) ?? { log: [], ms: 0, quit: false };
+export function SolitaireScreen({ date, round }: GameScreenProps) {
+  const seed = (round?.puzzle as number | undefined) ?? seedFor(date);
+  const put = (state: SolitaireState) => (round ? round.put(state) : putState(date, "solitaire", state));
+  const saved = ((round ? round.state : getPlay(date, "solitaire")?.state) as SolitaireState | undefined) ?? { log: [], ms: 0, quit: false };
   const game = useMemo(() => replay(seed, saved.log), [seed, saved.log]);
   const won = isWon(game.table);
   const over = won || saved.quit;
@@ -69,7 +70,7 @@ export function SolitaireScreen({ date }: GameScreenProps) {
   const save = (change: Partial<SolitaireState>) => {
     const ms = elapsed();
     if (since.current !== null) since.current = Date.now();
-    putState(date, "solitaire", { ...latest.current, ms, ...change });
+    put({ ...latest.current, ms, ...change });
   };
 
   useEffect(() => {
@@ -79,7 +80,7 @@ export function SolitaireScreen({ date }: GameScreenProps) {
       if (since.current === null) return;
       const ms = latest.current.ms + Date.now() - since.current;
       since.current = null;
-      if (latest.current.log.length) putState(date, "solitaire", { ...latest.current, ms });
+      if (latest.current.log.length) put({ ...latest.current, ms });
     };
     const onHide = () => (document.hidden ? pause() : resume());
     if (!document.hidden) resume();
@@ -303,9 +304,9 @@ export function SolitaireScreen({ date }: GameScreenProps) {
           })}
         </div>
         <section class="panel result">
-          <h2>{won ? s.won : s.lost}</h2>
+          <h2>{won ? s.won : round ? t.infinite.gaveUp : s.lost}</h2>
           <p>{won ? s.wonText(game.moves, clock(saved.ms), game.hints) : s.lostText(cardsHome(game.table))}</p>
-          <NextButton date={date} gameId="solitaire" />
+          {round ? round.footer : <NextButton date={date} gameId="solitaire" />}
         </section>
       </main>
     );
@@ -315,7 +316,7 @@ export function SolitaireScreen({ date }: GameScreenProps) {
     <main class="game game-solitaire sol">
       <GameBar
         title={GAME_NAMES.solitaire}
-        sub={`${s.moves(game.moves)} · ${clock(elapsed())}`}
+        sub={round ? `${round.sub} · ${s.moves(game.moves)}` : `${s.moves(game.moves)} · ${clock(elapsed())}`}
         onHelp={() => { setSure(false); help.current?.showModal(); }}
       />
       <div

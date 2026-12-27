@@ -7,10 +7,14 @@ import { loadOptions, watchLogin } from "./core/account";
 import { watchRanking } from "./core/ranking";
 import { listenToBackButton, setBars, setUpWeb } from "./core/device";
 import { watchUpdates } from "./core/update";
-import { checkDay, openTab, start, touch, useStore } from "./core/store";
+import { checkBadges } from "./core/badges";
+import { allPlays, checkDay, openTab, start, store, touch, useStore } from "./core/store";
 import { gameById } from "./games/registry";
 import { t } from "./i18n/en";
 import { Home } from "./screens/Home";
+import { Badges, BadgeToast } from "./screens/Badges";
+import { Groups } from "./screens/Groups";
+import { Infinite, RunScreen } from "./screens/Infinite";
 import { Account } from "./screens/Account";
 import { SavePrompt } from "./screens/SavePrompt";
 import { Ranking } from "./screens/Ranking";
@@ -42,8 +46,9 @@ function Root() {
     const apply = () => {
       const dark = settings.theme === "dark" || (settings.theme === "system" && systemDark.matches);
       document.documentElement.dataset.theme = dark ? "dark" : "light";
-      document.documentElement.dataset.screen = route.name === "game" ? route.gameId : "paper";
-      setBars(dark || route.name === "game");
+      const playing = route.name === "game" || route.name === "run";
+      document.documentElement.dataset.screen = playing ? route.gameId : "paper";
+      setBars(dark || playing);
     };
     apply();
     systemDark.addEventListener("change", apply);
@@ -59,12 +64,15 @@ function Root() {
   }
   if (route.name === "credits") return <Credits />;
   if (route.name === "account") return <Account />;
+  if (route.name === "badges") return <Badges />;
+  if (route.name === "groups") return <Groups />;
+  if (route.name === "run") return <RunScreen gameId={route.gameId} />;
   return (
     <>
-      {route.name === "home" ? <Home /> : route.name === "ranking" ? <Ranking /> : <Settings />}
+      {route.name === "home" ? <Home /> : route.name === "infinite" ? <Infinite /> : route.name === "ranking" ? <Ranking /> : <Settings />}
       <SavePrompt />
       <nav class="tabs">
-        {(["home", "ranking", "settings"] as const).map((name) => (
+        {(["home", "infinite", "ranking", "settings"] as const).map((name) => (
           <button key={name} aria-current={route.name === name ? "page" : undefined} onClick={() => openTab(name)}>{t.nav[name]}</button>
         ))}
       </nav>
@@ -72,9 +80,16 @@ function Root() {
   );
 }
 
-render(<Guard><Root /></Guard>, document.getElementById("app")!);
+const Toasts = () => {
+  useStore();
+  return <BadgeToast />;
+};
+
+render(<Guard><Root /><Toasts /></Guard>, document.getElementById("app")!);
 start().then(() => {
   watchRanking();
+  // Badges for everything played before badges existed.
+  if (!Object.keys(store.badges).length) checkBadges(allPlays());
   watchLogin();
   void loadOptions();
 });

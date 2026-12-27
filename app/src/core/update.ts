@@ -7,6 +7,8 @@ import { isNewer } from "./version";
 
 declare const __VERSION__: string;
 
+const playing = () => store.route.name === "game" || store.route.name === "run";
+
 interface Updater {
   prepare(options: { url: string; sha256: string }): Promise<void>;
   install(): Promise<void>;
@@ -63,7 +65,7 @@ function watchWeb() {
   let had = !!worker.controller;
   let waiting = false;
   const reload = () => {
-    if (waiting && store.route.name !== "game") location.reload();
+    if (waiting && !playing()) location.reload();
   };
   worker.addEventListener("controllerchange", () => {
     if (had) waiting = true;
@@ -83,7 +85,7 @@ export function watchUpdates() {
   let last = Date.now();
   document.addEventListener("visibilitychange", () => {
     // Newer Android versions install by themselves when nobody is playing.
-    if (document.hidden && store.update?.state === "ready" && store.route.name !== "game") void updater.installLater();
+    if (document.hidden && store.update?.state === "ready" && !playing()) void updater.installLater();
     if (document.hidden || Date.now() - last < 900_000) return;
     last = Date.now();
     askSite();

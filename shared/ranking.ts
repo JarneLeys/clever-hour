@@ -2,7 +2,8 @@ import { addDays, FIRST_DAY, type Day } from "./days";
 import type { RankedGame } from "./games";
 import { solitaireCost } from "./solitaire";
 
-export type Range = "today" | "week" | "all";
+/** "endless" is the best run of Infinite mode, per game. */
+export type Range = "today" | "week" | "all" | "endless";
 /** Results that were made offline may arrive until 48 hours after the day has ended in UTC. */
 export const LATE_HOURS = 48;
 
@@ -34,7 +35,7 @@ export interface BoardRow {
   id: number;
   name: string;
   points: number;
-  /** The exact score, only for one game on one day. */
+  /** The exact score, only for one game on one day. In Infinite mode: how many rounds went well. */
   score: number | null;
   /** Points per game, only on the board of all games. */
   parts: Partial<Record<RankedGame, number>>;
@@ -45,7 +46,21 @@ export interface Board {
   around: BoardRow[];
   me: BoardRow | null;
   players: number;
+  /** Members of a group who have not finished anything on this board yet. */
+  waiting?: string[];
 }
+
+export interface Group {
+  id: number;
+  name: string;
+  /** For the invite link. */
+  code: string;
+  members: number;
+  owner: boolean;
+}
+export const GROUP_MEMBERS = 100;
+export const GROUPS_PER_PLAYER = 20;
+export const GROUP_NAME_MAX = 20;
 
 /** Monday of the week of this day, but never before the first day of the app. */
 export const weekStart = (day: Day): Day => {
@@ -62,7 +77,7 @@ export function isActiveDay(day: Day, now: number): boolean {
 export const NAME_MIN = 2;
 export const NAME_MAX = 16;
 export const cleanName = (name: string): string => name.normalize("NFC").replace(/\s+/g, " ").trim();
-export const nameFits = (name: string): boolean => name.length >= NAME_MIN && name.length <= NAME_MAX && /^[\p{L}\p{N}][\p{L}\p{N} _.-]*$/u.test(name);
+export const nameFits = (name: string, max = NAME_MAX): boolean => name.length >= NAME_MIN && name.length <= max && /^[\p{L}\p{N}][\p{L}\p{N} _.-]*$/u.test(name);
 
 /** Letters and numbers that cannot be confused: no I, L, O or U. */
 export const CODE_LETTERS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";

@@ -6,6 +6,7 @@ import { messageOf } from "../core/ranking";
 import { back, setRanking, store } from "../core/store";
 import { t } from "../i18n/en";
 import { Icon } from "../ui/Icon";
+import { OneField } from "../ui/OneField";
 
 const a = t.account;
 
@@ -21,36 +22,6 @@ export function Account() {
         : ranking.status === "on" ? <Player name={ranking.name} logins={ranking.logins ?? []} code={ranking.code} />
         : <Welcome />}
     </main>
-  );
-}
-
-/** One text field with a button, and the answer of the server when it says no. */
-function OneField({ label, start = "", button, max, onSave }: { label: string; start?: string; button: string; max: number; onSave: (value: string) => Promise<unknown> }) {
-  const [value, setValue] = useState(start);
-  const [problem, setProblem] = useState("");
-  const [busy, setBusy] = useState(false);
-  return (
-    <form
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (busy || !value.trim()) return;
-        setBusy(true);
-        setProblem("");
-        try {
-          await onSave(value);
-        } catch (error) {
-          setProblem(messageOf(error));
-        }
-        setBusy(false);
-      }}
-    >
-      <label>
-        {label}
-        <input type="text" value={value} maxLength={max} autocomplete="off" autocapitalize="off" spellcheck={false} onInput={(e) => setValue(e.currentTarget.value)} />
-      </label>
-      {problem && <p class="problem" role="alert">{problem}</p>}
-      <button class="big" disabled={busy}>{busy ? a.wait : button}</button>
-    </form>
   );
 }
 

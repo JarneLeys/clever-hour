@@ -4,7 +4,7 @@ import { hasGoogle, shouldOfferSaving } from "../core/account";
 import { getPlay, go, notNow, store } from "../core/store";
 import { dial } from "../games/registry";
 import { t } from "../i18n/en";
-import { ordinal } from "../ui/Game";
+import { ordinal } from "../core/words";
 import { GoogleButton } from "./Account";
 
 const p = t.savePrompt;

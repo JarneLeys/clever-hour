@@ -23,6 +23,10 @@ export const solitaire: GameModule<number, SolitaireState> = {
     const cost = solitaireCost(score);
     return cost === null ? t.solitaire.home(score) : t.solitaire.moves(cost);
   },
+  shareLine: (score) => {
+    const cost = solitaireCost(score);
+    return cost === null ? t.solitaire.quitShort : t.solitaire.moves(cost);
+  },
   progress: (seed, { log }) => cardsHome(replay(seed, log).table) / 52,
   summary: (seed, { log, quit }) => {
     const { table, moves } = replay(seed, log);

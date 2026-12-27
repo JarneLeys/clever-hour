@@ -1,9 +1,10 @@
 import { judge, promptsFor, totalPoints } from "../../shared/deep-cut";
 import type { Day } from "../../shared/days";
 import { fiveScore, isAllowed, isOver, wordFor } from "../../shared/five";
+import { dealScore } from "../../shared/endless";
 import type { RankedGame } from "../../shared/games";
 import { FIRST_YEAR, storyFor, yearScore } from "../../shared/on-this-day";
-import { isWon, newGame, seedFor, solitaireScore, step } from "../../shared/solitaire";
+import { seedFor } from "../../shared/solitaire";
 
 type Proof = Record<string, unknown>;
 const isObject = (value: unknown): value is Proof => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -31,19 +32,8 @@ export function scoreOf(game: RankedGame, day: Day, proof: unknown): number | nu
       const early = proof.guesses.slice(0, -1).includes(answer);
       return isOver(proof.guesses, answer) && !early ? fiveScore(proof.guesses, answer) : null;
     }
-    case "solitaire": {
-      const { log, ms, quit } = proof;
-      if (!strings(log, 5000, 8) || typeof ms !== "number" || !Number.isFinite(ms) || ms < 0 || typeof quit !== "boolean") return null;
-      let table = newGame(seedFor(day));
-      for (const entry of log) {
-        const next = step(table, entry);
-        if (!next) return null;
-        table = next;
-      }
-      // Nobody makes ten moves a second for a whole game.
-      if (!(isWon(table.table) || quit) || ms < table.moves * 60) return null;
-      return solitaireScore(table, ms);
-    }
+    case "solitaire":
+      return dealScore(seedFor(day), proof);
   }
 }
 

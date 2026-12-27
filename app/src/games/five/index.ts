@@ -17,6 +17,7 @@ export const five: GameModule<string, FiveState> = {
   score: (answer, { guesses }) => fiveScore(guesses, answer),
   proof: ({ guesses }) => ({ guesses }),
   scoreLabel: (score) => (score ? t.five.solvedShort(MAX_GUESSES + 1 - score) : t.five.missedShort),
+  shareLine: (score) => `${score ? MAX_GUESSES + 1 - score : "X"}/${MAX_GUESSES}`,
   progress: (_, { guesses }) => guesses.length / MAX_GUESSES,
   summary: (answer, { guesses }) =>
     isSolved(guesses, answer)

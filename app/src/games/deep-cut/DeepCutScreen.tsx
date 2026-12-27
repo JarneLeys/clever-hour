@@ -1,6 +1,8 @@
 import { flushSync } from "preact/compat";
-import { useEffect, useRef, useState } from "preact/hooks";
-import { judge, POINTS, promptsFor, rarer, SECONDS, totalPoints } from "../../../../shared/deep-cut";
+import type { ComponentChildren } from "preact";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { MISSES } from "../../../../shared/endless";
+import { judge, POINTS, promptsFor, rarer, SECONDS, totalPoints, type Prompt } from "../../../../shared/deep-cut";
 import { GAME_NAMES } from "../../config/app";
 import { buzz } from "../../core/device";
 import { calm } from "../../core/motion";
@@ -15,9 +17,15 @@ import "./deep-cut.css";
 
 const c = t.deepCut;
 
-export function DeepCutScreen({ date }: GameScreenProps) {
-  const prompts = promptsFor(date);
-  const { answers, deadline } = (getPlay(date, "deep-cut")?.state as DeepCutState | undefined) ?? { answers: [], deadline: null };
+export function DeepCutScreen({ date, round }: GameScreenProps) {
+  const { answers, deadline } = ((round ? round.state : getPlay(date, "deep-cut")?.state) as DeepCutState | undefined) ?? { answers: [], deadline: null };
+  // An infinite run has no last question; it ends after three misses.
+  const endless = round?.puzzle as ((index: number) => Prompt) | undefined;
+  const prompts = useMemo(() => {
+    if (!endless) return promptsFor(date);
+    const played = answers.map((_, i) => endless(i));
+    return played.filter((p, i) => !judge(p, answers[i])).length >= MISSES ? played : [...played, endless(answers.length)];
+  }, [date, answers.length, deadline === null]);
   // Coming back to a finished game goes straight to the score.
   const [finished, setFinished] = useState(answers.length === prompts.length);
   const [now, setNow] = useState(Date.now());
@@ -27,7 +35,7 @@ export function DeepCutScreen({ date }: GameScreenProps) {
   const input = useRef<HTMLInputElement>(null);
   const next = useRef<HTMLButtonElement>(null);
 
-  const save = (state: DeepCutState) => putState(date, "deep-cut", state);
+  const save = (state: DeepCutState) => (round ? round.put(state) : putState(date, "deep-cut", state));
 
   const ask = () => {
     // The keyboard only opens on iPhone when the field gets focus during the tap itself.
@@ -77,7 +85,7 @@ export function DeepCutScreen({ date }: GameScreenProps) {
     if (deadline === null && !flying) next.current?.focus({ preventScroll: true });
   }, [deadline, flying]);
 
-  if (finished) return <Score date={date} answers={answers} />;
+  if (finished) return <Score prompts={prompts} answers={answers} max={round ? null : prompts.length * 100} footer={round ? round.footer : <NextButton date={date} gameId="deep-cut" />} />;
 
   const asking = deadline !== null;
   const left = asking ? Math.max(0, Math.ceil((deadline - now) / 1000)) : 0;
@@ -91,7 +99,7 @@ export function DeepCutScreen({ date }: GameScreenProps) {
         <div class="intro">
           <h2>{c.title}</h2>
           <Tiers />
-          <ul>{c.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+          <ul>{(round ? c.endlessRules : c.rules).map((rule) => <li key={rule}>{rule}</li>)}</ul>
           <p>{c.honest}</p>
         </div>
         <section class="panel">
@@ -107,14 +115,14 @@ export function DeepCutScreen({ date }: GameScreenProps) {
   return (
     <main class="game game-deep-cut cut">
       <Sky tier={verdict?.tier ?? 0} fly={flying} onPass={setFlight} onArrive={() => setFlight(null)} />
-      <GameBar title={GAME_NAMES["deep-cut"]} sub={c.question(index + 1, prompts.length)} />
-      <ol class="steps" aria-hidden="true">
+      <GameBar title={GAME_NAMES["deep-cut"]} sub={round ? round.sub : c.question(index + 1, prompts.length)} />
+      {!round && <ol class="steps" aria-hidden="true">
         {prompts.map((p, i) => {
           const tier = i < answers.length ? (judge(p, answers[i])?.tier ?? 0) : null;
           const hidden = flying && i === index;
           return <li key={p.q} class={tier === null || hidden ? (i === index ? "now" : "") : "done"} style={{ "--h": `${((tier ?? 0) / 6) * 100}%` }} />;
         })}
-      </ol>
+      </ol>}
 
       {asking ? (
         <>
@@ -177,12 +185,11 @@ const Tiers = () => (
   </ol>
 );
 
-function Score({ date, answers }: { date: string; answers: string[] }) {
-  const prompts = promptsFor(date);
+function Score({ prompts, answers, max, footer }: { prompts: Prompt[]; answers: string[]; max: number | null; footer: ComponentChildren }) {
   return (
     <main class="game game-deep-cut cut">
       <GameBar title={GAME_NAMES["deep-cut"]} />
-      <div class="total"><strong>{totalPoints(prompts, answers)}</strong><span>{c.outOf(prompts.length * 100)}</span></div>
+      <div class="total"><strong>{totalPoints(prompts, answers)}</strong><span>{max ? c.outOf(max) : c.launches(answers.filter((a, i) => judge(prompts[i], a)).length)}</span></div>
       <section class="panel list">
         <ul>
           {prompts.map((prompt, i) => {
@@ -202,7 +209,7 @@ function Score({ date, answers }: { date: string; answers: string[] }) {
             );
           })}
         </ul>
-        <NextButton date={date} gameId="deep-cut" />
+        {footer}
       </section>
     </main>
   );

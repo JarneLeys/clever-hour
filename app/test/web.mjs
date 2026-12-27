@@ -72,6 +72,13 @@ for (const device of ["iPhone SE", "iPhone 15 Pro"]) {
   await shot("save");
   await page.getByText("Not now").tap();
 
+  await page.getByText("Infinite", { exact: true }).tap();
+  await page.locator(".run-card.game-five").tap();
+  check(`${device}: infinite word on screen`, (await page.locator(".bar p").innerText()).startsWith("Word 1"));
+  await page.goBack();
+  await shot("infinite");
+  await page.getByText("Today", { exact: true }).tap();
+
   await page.locator(".quarter.game-deep-cut").tap();
   await page.getByText("Start", { exact: true }).tap();
   check(`${device}: answer field has focus`, await page.evaluate(() => document.activeElement?.tagName === "INPUT"));

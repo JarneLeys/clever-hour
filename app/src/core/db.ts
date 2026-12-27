@@ -1,5 +1,7 @@
 import type { Day } from "../../../shared/days";
-import type { Standing } from "../../../shared/ranking";
+import type { Group, Standing } from "../../../shared/ranking";
+import type { BadgeId } from "./badges";
+import type { Best, LiveRun } from "./endless";
 import type { GameId } from "../config/app";
 
 /** Bump when stored data changes shape, and add a step to `migrate`. Never delete user data there. */
@@ -51,6 +53,16 @@ export interface Meta {
   login: string | null;
   /** When the player last said "not now" to saving online. */
   saveAsked: number;
+  /** Infinite mode: the run in progress and the best score, per game. */
+  runs: Partial<Record<GameId, LiveRun>>;
+  best: Partial<Record<GameId, Best>>;
+  groups: Group[];
+  /** Group shown in the ranking, or null for everyone. */
+  group: number | null;
+  /** Code of an invite that waits for an answer. */
+  invite: string | null;
+  /** When each badge was earned. */
+  badges: Partial<Record<BadgeId, number>>;
 }
 
 function migrate(db: IDBDatabase, from: number) {

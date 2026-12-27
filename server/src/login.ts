@@ -1,5 +1,6 @@
 import { cleanCode, CODE_LETTERS, showCode } from "../../shared/ranking";
 import { clearCache } from "./board";
+import { leave } from "./groups";
 
 export interface LoginEnv {
   DB: D1Database;
@@ -56,6 +57,14 @@ export async function merge(db: D1Database, from: number, into: number) {
        ON CONFLICT DO UPDATE SET score = excluded.score, points = excluded.points, proof = excluded.proof, received_at = excluded.received_at
        WHERE excluded.received_at < results.received_at`,
     ).bind(from, into),
+    db.prepare(
+      `INSERT INTO endless (player_id, game, points, rounds, proof, received_at)
+       SELECT ?2, game, points, rounds, proof, received_at FROM endless WHERE player_id = ?1
+       ON CONFLICT DO UPDATE SET points = excluded.points, rounds = excluded.rounds, proof = excluded.proof, received_at = excluded.received_at
+       WHERE excluded.points > endless.points`,
+    ).bind(from, into),
+    db.prepare(`UPDATE OR IGNORE members SET player_id = ?2 WHERE player_id = ?1`).bind(from, into),
+    db.prepare(`UPDATE friend_groups SET owner_id = ?2 WHERE owner_id = ?1`).bind(from, into),
     db.prepare(`UPDATE sessions SET player_id = ?2 WHERE player_id = ?1`).bind(from, into),
     db.prepare(`UPDATE OR IGNORE logins SET player_id = ?2 WHERE player_id = ?1`).bind(from, into),
     ...forget(db, from),
@@ -64,14 +73,17 @@ export async function merge(db: D1Database, from: number, into: number) {
 }
 
 /** Everything about a player, for one batch. */
-export const forget = (db: D1Database, player: number) =>
-  [
+export const forget = (db: D1Database, player: number) => [
+  ...leave(db, player, null),
+  ...[
+    "DELETE FROM endless WHERE player_id = ?1",
     "DELETE FROM results WHERE player_id = ?1",
     "DELETE FROM reports WHERE player_id = ?1 OR reporter_id = ?1",
     "DELETE FROM sessions WHERE player_id = ?1",
     "DELETE FROM logins WHERE player_id = ?1",
     "DELETE FROM players WHERE id = ?1",
-  ].map((sql) => db.prepare(sql).bind(player));
+  ].map((sql) => db.prepare(sql).bind(player)),
+];
 
 const key = (env: LoginEnv) => crypto.subtle.importKey("raw", text.encode(env.GOOGLE_CLIENT_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 

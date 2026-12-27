@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
   isAllowed, isOver, isSolved, letterMarks, markGuess, MAX_GUESSES, WORD_LENGTH, wordFor, type Mark,
@@ -16,9 +17,9 @@ import "./five.css";
 const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 const REVEAL_MS = 5 * 130 + 260;
 
-export function FiveScreen({ date }: GameScreenProps) {
-  const answer = wordFor(date);
-  const { guesses } = (getPlay(date, "five")?.state as FiveState | undefined) ?? { guesses: [] };
+export function FiveScreen({ date, round }: GameScreenProps) {
+  const answer = (round?.puzzle as string | undefined) ?? wordFor(date);
+  const { guesses } = ((round ? round.state : getPlay(date, "five")?.state) as FiveState | undefined) ?? { guesses: [] };
   const [draft, setDraft] = useState("");
   const [note, setNote] = useState<{ text: string; id: number } | null>(null);
   const [revealing, setRevealing] = useState(-1);
@@ -60,7 +61,9 @@ export function FiveScreen({ date }: GameScreenProps) {
       if (draft.length < WORD_LENGTH) return complain(t.five.short);
       if (!isAllowed(draft)) return complain(t.five.unknown);
       setRevealing(guesses.length);
-      putState(date, "five", { guesses: [...guesses, draft] } satisfies FiveState);
+      const next = { guesses: [...guesses, draft] } satisfies FiveState;
+      if (round) round.put(next);
+      else putState(date, "five", next);
       setDraft("");
     } else if (k === "erase") {
       setDraft(draft.slice(0, -1));
@@ -96,7 +99,7 @@ export function FiveScreen({ date }: GameScreenProps) {
       <GameBar
         title={GAME_NAMES.five}
         sub={
-          over && !busy
+          round ? round.sub : over && !busy
             ? isSolved(guesses, answer)
               ? t.five.solvedShort(guesses.length)
               : t.five.missedShort
@@ -125,7 +128,7 @@ export function FiveScreen({ date }: GameScreenProps) {
       <p class="sr" aria-live="polite">{announce}</p>
 
       {over && !busy ? (
-        <Result solved={isSolved(guesses, answer)} count={guesses.length} answer={answer} date={date} />
+        <Result solved={isSolved(guesses, answer)} count={guesses.length} answer={answer} footer={round ? round.footer : <NextButton date={date} gameId="five" />} />
       ) : (
         <div class="keys">
           {ROWS.map((letters, r) => (
@@ -183,7 +186,7 @@ const Tile = ({ letter, mark, turning, index }: TileProps) => (
   </span>
 );
 
-function Result({ solved, count, answer, date }: { solved: boolean; count: number; answer: string; date: string }) {
+function Result({ solved, count, answer, footer }: { solved: boolean; count: number; answer: string; footer: ComponentChildren }) {
   return (
     <section class="panel result">
       <h2>{solved ? t.five.praise[count - 1] : t.five.lost}</h2>
@@ -192,7 +195,7 @@ function Result({ solved, count, answer, date }: { solved: boolean; count: numbe
       ) : (
         <p>{t.five.answer} <strong>{answer.toUpperCase()}</strong>.</p>
       )}
-      <NextButton date={date} gameId="five" />
+      {footer}
     </section>
   );
 }

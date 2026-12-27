@@ -1,8 +1,10 @@
-import type { Day } from "../../shared/days";
+import { FIRST_DAY, type Day } from "../../shared/days";
 import { rankedOn, RANKED, type RankedGame } from "../../shared/games";
-import { isActiveDay, pointsFor, type Range } from "../../shared/ranking";
+import { MAX_ROUNDS, runResult } from "../../shared/endless";
+import { cleanCode, GROUP_MEMBERS, GROUP_NAME_MAX, GROUPS_PER_PLAYER, isActiveDay, pointsFor, type Range } from "../../shared/ranking";
 import { board, clearCache, standings } from "./board";
 import { scoreOf, warmUp } from "./check";
+import { groupsOf, isMember, leave, newGroupCode } from "./groups";
 import { forget, fromGoogle, hash, hasGoogle, merge, newCode, newSession, playerByCode, readTicket, toGoogle, useTicket, type LoginEnv } from "./login";
 import { checkName } from "./names";
 
@@ -32,9 +34,9 @@ async function playerOf(request: Request, env: Env): Promise<number | null> {
   return row?.player_id ?? null;
 }
 
-async function bodyOf(request: Request): Promise<Record<string, unknown>> {
+async function bodyOf(request: Request, max = 60_000): Promise<Record<string, unknown>> {
   const text = await request.text();
-  if (text.length > 60_000) throw new Refused(413, "too-large");
+  if (text.length > max) throw new Refused(413, "too-large");
   try {
     const body = JSON.parse(text);
     if (typeof body === "object" && body !== null) return body;
@@ -72,6 +74,12 @@ async function profile(db: D1Database, id: number) {
   return { id, name: player!.name, logins: logins.results.map((l) => l.provider) };
 }
 
+/** My place in each game of a day, and over all games. */
+async function placesOf(db: D1Database, day: Day, me: number, now: number) {
+  const [games, all] = await Promise.all([standings(db, day, me), board(db, "all", "today", day, me, now)]);
+  return { standings: games, overall: all.me && { rank: all.me.rank, players: all.players, points: all.me.points } };
+}
+
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const now = env.TEST && request.headers.get("x-now") ? Number(request.headers.get("x-now")) : Date.now();
@@ -97,9 +105,17 @@ async function route(request: Request, env: Env): Promise<Response> {
     const game = url.searchParams.get("game") ?? "all";
     const range = url.searchParams.get("range") ?? "today";
     const day = dayOf(url.searchParams.get("day"));
-    if (!(game === "all" || game in RANKED) || !["today", "week", "all"].includes(range)) throw new Refused(400, "bad-board");
+    if (!(game === "all" || game in RANKED) || !["today", "week", "all", "endless"].includes(range) || (range === "endless" && game === "all")) throw new Refused(400, "bad-board");
     if (!isActiveDay(day, now)) throw new Refused(400, "bad-day");
-    return reply(await board(env.DB, game as RankedGame | "all", range as Range, day, me, now));
+    const group = url.searchParams.has("group") ? Number(url.searchParams.get("group")) : null;
+    if (group !== null && (me === null || !Number.isInteger(group) || !(await isMember(env.DB, group, me)))) throw new Refused(403, "not-a-member");
+    return reply(await board(env.DB, game as RankedGame | "all", range as Range, day, me, now, group));
+  }
+  if (path === "GET /v1/invite") {
+    // Only the name and the size: who is in the group is for members.
+    const group = await env.DB.prepare(`SELECT name, (SELECT COUNT(*) FROM members WHERE group_id = friend_groups.id) AS members FROM friend_groups WHERE code = ?`).bind(cleanCode(url.searchParams.get("code") ?? "")).first();
+    if (!group) throw new Refused(404, "bad-invite");
+    return reply(group);
   }
 
   if (path === "POST /v1/login/code") {
@@ -126,7 +142,57 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (me === null) throw new Refused(401, "unknown-player");
 
+  const member = url.pathname.match(/^\/v1\/groups\/(\d{1,12})\/members\/(\d{1,12})$/);
+  if (member && request.method === "DELETE") {
+    const [group, player] = [Number(member[1]), Number(member[2])];
+    if (player !== me && !(await env.DB.prepare(`SELECT 1 FROM friend_groups WHERE id = ? AND owner_id = ?`).bind(group, me).first())) throw new Refused(403, "not-the-owner");
+    await env.DB.batch(leave(env.DB, player, group));
+    clearCache();
+    return reply({ groups: await groupsOf(env.DB, me) });
+  }
+
   switch (path) {
+    case "GET /v1/groups":
+      return reply({ groups: await groupsOf(env.DB, me) });
+    case "POST /v1/groups": {
+      const name = checkName((await bodyOf(request)).name, GROUP_NAME_MAX);
+      if (!name) throw new Refused(422, "bad-group-name");
+      if ((await groupsOf(env.DB, me)).length >= GROUPS_PER_PLAYER) throw new Refused(409, "too-many-groups");
+      const { id } = (await env.DB.prepare(`INSERT INTO friend_groups (code, name, owner_id, created_at) VALUES (?, ?, ?, ?) RETURNING id`).bind(newGroupCode(), name, me, now).first<{ id: number }>())!;
+      await env.DB.prepare(`INSERT INTO members (group_id, player_id, joined_at) VALUES (?, ?, ?)`).bind(id, me, now).run();
+      return reply({ id, groups: await groupsOf(env.DB, me) }, 201);
+    }
+    case "POST /v1/groups/join": {
+      const { code } = await bodyOf(request);
+      const group = typeof code === "string" ? await env.DB.prepare(`SELECT id, (SELECT COUNT(*) FROM members WHERE group_id = friend_groups.id) AS members FROM friend_groups WHERE code = ?`).bind(cleanCode(code.slice(0, 40))).first<{ id: number; members: number }>() : null;
+      if (!group) throw new Refused(422, "bad-invite");
+      if (!(await isMember(env.DB, group.id, me))) {
+        if (group.members >= GROUP_MEMBERS) throw new Refused(409, "group-full");
+        if ((await groupsOf(env.DB, me)).length >= GROUPS_PER_PLAYER) throw new Refused(409, "too-many-groups");
+        await env.DB.prepare(`INSERT INTO members (group_id, player_id, joined_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`).bind(group.id, me, now).run();
+        clearCache();
+      }
+      return reply({ id: group.id, groups: await groupsOf(env.DB, me) });
+    }
+    case "POST /v1/endless": {
+      const { game, seed, day, rounds } = await bodyOf(request, 900_000);
+      if (typeof game !== "string" || !(game in RANKED) || !Number.isInteger(seed) || !Array.isArray(rounds) || !rounds.length || rounds.length > MAX_ROUNDS[game as RankedGame]) throw new Refused(400, "bad-run");
+      // A run can take weeks, but it cannot start tomorrow.
+      if (dayOf(day) < FIRST_DAY || (Date.parse(`${day}T00:00:00Z`) - 14 * 3_600_000 > now)) throw new Refused(400, "bad-day");
+      const run = { seed: seed as number, day: day as Day, rounds };
+      const result = runResult(game as RankedGame, run);
+      if (!result) throw new Refused(422, "impossible");
+      const { meta } = await env.DB.prepare(
+        `INSERT INTO endless (player_id, game, points, rounds, proof, received_at) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT DO UPDATE SET points = excluded.points, rounds = excluded.rounds, proof = excluded.proof, received_at = excluded.received_at WHERE excluded.points > endless.points`,
+      ).bind(me, game, result.points, result.count, JSON.stringify(run), now).run();
+      if (meta.changes) clearCache();
+      const { rank, players } = (await env.DB.prepare(
+        `SELECT 1 + SUM(e.points > (SELECT points FROM endless WHERE player_id = ?1 AND game = ?2)) AS rank, COUNT(*) AS players
+         FROM endless e JOIN players p ON p.id = e.player_id AND (p.hidden = 0 OR p.id = ?1) WHERE e.game = ?2`,
+      ).bind(me, game).first<{ rank: number; players: number }>())!;
+      return reply({ points: result.points, rank, players });
+    }
     case "POST /v1/results": {
       const body = await bodyOf(request);
       const day = dayOf(body.day);
@@ -138,10 +204,10 @@ async function route(request: Request, env: Env): Promise<Response> {
       const { meta } = await env.DB.prepare(`INSERT INTO results (player_id, day, game, score, points, proof, received_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
         .bind(me, day, body.game, score, pointsFor(body.game as RankedGame, score), JSON.stringify(body.proof), now).run();
       if (meta.changes) clearCache();
-      return reply({ standings: await standings(env.DB, day, me) });
+      return reply(await placesOf(env.DB, day, me, now));
     }
     case "GET /v1/standings":
-      return reply({ standings: await standings(env.DB, dayOf(url.searchParams.get("day")), me) });
+      return reply(await placesOf(env.DB, dayOf(url.searchParams.get("day")), me, now));
     case "GET /v1/me":
       return reply(await profile(env.DB, me));
     case "PATCH /v1/me": {
@@ -155,7 +221,8 @@ async function route(request: Request, env: Env): Promise<Response> {
     case "GET /v1/me/results": {
       // For a new device: everything this player finished, newest first.
       const { results } = await env.DB.prepare(`SELECT day, game, proof, received_at AS at FROM results WHERE player_id = ? ORDER BY day DESC LIMIT 1600`).bind(me).all<{ day: string; game: string; proof: string; at: number }>();
-      return reply({ results: results.map((r) => ({ ...r, proof: JSON.parse(r.proof) })) });
+      const best = await env.DB.prepare(`SELECT game, points, rounds FROM endless WHERE player_id = ?`).bind(me).all<{ game: string; points: number; rounds: number }>();
+      return reply({ results: results.map((r) => ({ ...r, proof: JSON.parse(r.proof) })), endless: best.results });
     }
     case "POST /v1/me/code":
       return reply({ code: await newCode(env.DB, me, now) });

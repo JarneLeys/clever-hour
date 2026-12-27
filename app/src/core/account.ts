@@ -3,8 +3,10 @@ import { Capacitor } from "@capacitor/core";
 import type { Day } from "../../../shared/days";
 import type { GameId } from "../config/app";
 import { dial, gameById } from "../games/registry";
+import { checkBadges } from "./badges";
+import { loadGroups, openInvite } from "./groups";
 import { ApiError, call, sync } from "./ranking";
-import { allPlays, getPlay, go, setLogin, setRanking, store, storePlay, touch } from "./store";
+import { allPlays, getPlay, go, goNext, remember, setLogin, setRanking, store, storePlay, touch } from "./store";
 
 interface Player { id: number; secret: string; name: string; logins: string[] }
 type Finished = Player | { needsName: true };
@@ -39,11 +41,14 @@ async function become(player: Player) {
   setRanking({ status: "on", id, secret, name, logins, code });
   await restore();
   await sync();
+  await loadGroups();
+  // Came here through an invite: go on to the group.
+  if (store.invite && store.route.name === "account") goNext({ name: "groups" });
 }
 
 /** Puts everything this player finished on other devices on this one too. The server has the first try, so that one counts. */
 async function restore() {
-  const { results } = await call<{ results: { day: Day; game: string; proof: Record<string, unknown>; at: number }[] }>("GET", "/me/results");
+  const { results, endless } = await call<{ endless: { game: string; points: number; rounds: number }[]; results: { day: Day; game: string; proof: Record<string, unknown>; at: number }[] }>("GET", "/me/results");
   for (const { day, game: id, proof, at } of results) {
     if (!dial.includes(id as GameId)) continue;
     const gameId = id as GameId;
@@ -53,6 +58,10 @@ async function restore() {
     if (game.status(puzzle, state) !== "done") continue;
     storePlay({ date: day, gameId, state, status: "done", score: game.score(puzzle, state), mode: "daily", updatedAt: at, sent: true, standing: getPlay(day, gameId)?.standing });
   }
+  for (const { game, points, rounds } of endless) {
+    if (points > (store.best[game as GameId]?.points ?? 0)) remember("best", { ...store.best, [game]: { points, count: rounds, sent: true } });
+  }
+  checkBadges(allPlays());
 }
 
 export async function join(name: string) {
@@ -94,12 +103,21 @@ export async function signOut() {
   await sync();
   await call("DELETE", "/session");
   for (const play of allPlays()) if (play.standing) storePlay({ ...play, standing: undefined });
+  forgetGroups();
   setRanking({ status: "ask" });
+}
+
+function forgetGroups() {
+  remember("groups", []);
+  remember("group", null);
+  store.overall = null;
 }
 
 export async function deleteAccount() {
   await call("DELETE", "/me");
   for (const play of allPlays()) if (play.sent || play.standing) storePlay({ ...play, sent: undefined, standing: undefined });
+  remember("best", Object.fromEntries(Object.entries(store.best).map(([id, best]) => [id, { ...best, sent: undefined, rank: undefined }])));
+  forgetGroups();
   setRanking({ status: "off" });
 }
 
@@ -149,13 +167,15 @@ async function comeBack(ticket: string) {
 
 export function watchLogin() {
   const read = (url: string) => {
+    const invite = url.match(/(?:#join=|:\/\/join\?c=)([\w-]{6,20})/)?.[1];
+    if (invite) return openInvite(invite);
     const ticket = url.match(/(?:#login=|[?&]ticket=)([\w-]{20,80})/)?.[1];
     if (ticket) void comeBack(ticket);
   };
   if (Capacitor.isNativePlatform()) {
     void App.addListener("appUrlOpen", ({ url }) => read(url));
     void App.getLaunchUrl().then((launch) => launch && read(launch.url));
-  } else if (location.hash.startsWith("#login=")) {
+  } else if (/^#(login|join)=/.test(location.hash)) {
     const { href } = location;
     history.replaceState(history.state, "", location.pathname);
     read(href);

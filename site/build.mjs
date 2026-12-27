@@ -27,6 +27,7 @@ rmSync(path('dist'), { recursive: true, force: true });
 mkdirSync(path('dist'));
 writeFileSync(path('dist/index.html'), readFileSync(path('index.html'), 'utf8').replace(/{{(\w+)}}/g, (_, k) => values[k]));
 writeFileSync(path('dist/version.json'), JSON.stringify({ version: VERSION, apk: APK, sha256: file && existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : null, api: process.env.API_URL || null }));
+writeFileSync(path('dist/join.html'), readFileSync(path('join.html'), 'utf8').replaceAll('{{API}}', process.env.API_URL || ''));
 cpSync(path('privacy.html'), path('dist/privacy.html'));
 cpSync(path('../app/public/icon.svg'), path('dist/icon.svg'));
 cpSync(path('../app/node_modules/@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2'), path('dist/gabarito.woff2'));

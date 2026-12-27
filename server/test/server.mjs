@@ -147,6 +147,65 @@ try {
   await call("POST", "/me/code", {}, ann);
   check("a new code replaces the old one", (await call("POST", "/login/code", { code })).status === 422);
 
+  // Infinite mode.
+  const { build } = await import("esbuild");
+  const bundle = `${store}/endless.mjs`;
+  await build({ entryPoints: [new URL("../../shared/endless.ts", import.meta.url).pathname], bundle: true, format: "esm", outfile: bundle });
+  const E = await import(bundle);
+  const infinite = (player, game, run) => call("POST", "/endless", { game, ...run }, player);
+  const run = { seed: 77, day: dayAt(5) };
+  const word7 = (i) => E.endlessPuzzle("five", run, i);
+  const wrong6 = words.filter((w) => w !== word7(2)).slice(0, 6);
+  let e = await infinite(ann, "five", { ...run, rounds: [[word7(0)], [word7(0), word7(1)], wrong6] });
+  check("infinite Five", e.points === 190 && e.rank === 1 && e.players === 1, JSON.stringify(e));
+  check("infinite: nothing after the end", (await infinite(ann, "five", { ...run, rounds: [E.endlessPuzzle && wrong6.map((w) => (w === word7(0) ? words[499] : w)), [word7(1)]] })).status === 422);
+  check("infinite: unfinished word", (await infinite(ann, "five", { ...run, rounds: [[word7(1)]] })).status === 422);
+  await infinite(bob, "five", { ...run, rounds: [[word7(0)]] });
+  e = await infinite(ann, "five", { ...run, rounds: [[word7(0)]] });
+  check("infinite keeps the best run", e.rank === 1 && (await call("GET", `/board?game=five&range=endless&day=${dayAt(5)}`)).rows.map((r) => [r.name, r.points, r.score, r.rank].join()).join(" ") === "Ann,190,2,1 Bob B.,100,1,2");
+  const f0 = E.endlessPuzzle("on-this-day", run, 0), f1 = E.endlessPuzzle("on-this-day", run, 1);
+  e = await infinite(ann, "on-this-day", { ...run, rounds: [f0.y, f1.y > 1900 ? 1600 : 2020] });
+  check("infinite On This Day ends without years", e.points >= 100, JSON.stringify(e));
+  const p0 = E.endlessPuzzle("deep-cut", run, 0);
+  e = await infinite(ann, "deep-cut", { ...run, rounds: [p0.a[0][0].split("|")[0], "", "", ""] });
+  check("infinite Deep Cut", e.points === 10, JSON.stringify(e));
+  check("infinite Deep Cut stops after three misses", (await infinite(ann, "deep-cut", { ...run, rounds: ["", "", "", ""] })).status === 422);
+  check("infinite Solitaire, given up", (await infinite(ann, "solitaire", { ...run, rounds: [{ log: ["d"], ms: 900, quit: true }] })).points === 0);
+  check("infinite not from the future", (await infinite(ann, "five", { ...run, day: dayAt(9), rounds: [["cigar"]] })).status === 400);
+  check("infinite has no board of all games", (await call("GET", `/board?game=all&range=endless&day=${dayAt(5)}`)).status === 400);
+
+  // Groups of friends.
+  let g = await call("POST", "/groups", { name: "Family & co" }, ann);
+  check("group name refused", g.status === 422);
+  g = await call("POST", "/groups", { name: "Family" }, ann);
+  const family = g.groups[0];
+  check("group made", g.status === 201 && family.owner && family.members === 1 && family.code.length === 8);
+  const invite = await call("GET", `/invite?code=${family.code.toLowerCase()}`);
+  check("invite shows name and size only", invite.name === "Family" && invite.members === 1 && Object.keys(invite).length === 3, JSON.stringify(invite));
+  check("wrong invite", (await call("GET", "/invite?code=ZZZZZZZZ")).status === 404 && (await call("POST", "/groups/join", { code: "nope" }, bob)).status === 422);
+  await call("POST", "/groups/join", { code: family.code }, bob);
+  g = await call("POST", "/groups/join", { code: family.code }, bob);
+  check("joining twice is once", g.groups.length === 1 && g.groups[0].members === 2 && !g.groups[0].owner);
+  const boardOf = (range, player, game = "all") => call("GET", `/board?game=${game}&range=${range}&day=${dayAt(5)}&group=${family.id}`, null, player);
+  b = await boardOf("today", bob);
+  check("group board", b.players === 1 && b.rows[0].name === "Ann" && b.waiting.join() === "Bob B.", JSON.stringify(b));
+  check("group board of Infinite", (await boardOf("endless", ann, "five")).players === 2);
+  check("group board is for members", (await boardOf("today", cat)).status === 403 && (await boardOf("today", null)).status === 403);
+  check("only the owner removes others", (await call("DELETE", `/groups/${family.id}/members/${ann.id}`, null, bob)).status === 403);
+  await call("POST", "/groups/join", { code: family.code }, cat);
+  check("owner removes a member", (await call("DELETE", `/groups/${family.id}/members/${cat.id}`, null, ann)).groups[0].members === 2);
+  await call("DELETE", `/groups/${family.id}/members/${ann.id}`, null, ann);
+  check("the next member takes over", (await call("GET", "/groups", null, bob)).groups[0].owner === true && (await call("GET", "/groups", null, ann)).groups.length === 0);
+  const twin = await join("Bob phone 2");
+  const second = (await call("POST", "/groups", { name: "Class" }, twin)).groups[0];
+  await infinite(twin, "five", { ...run, rounds: [[word7(0)], [word7(1)], [word7(2)]] });
+  const bobCode = (await call("POST", "/me/code", {}, bob)).code;
+  const both = await call("POST", "/login/code", { code: bobCode }, twin);
+  g = (await call("GET", "/groups", null, both)).groups;
+  check("groups and best runs move along", g.length === 2 && g.every((x) => x.owner) && (await call("GET", "/me/results", null, both)).endless[0].points === 300, JSON.stringify(g));
+  r = await call("GET", `/standings?day=${dayAt(5)}`, null, ann);
+  check("place over all games", r.overall.rank === 1 && r.overall.players === 1, JSON.stringify(r));
+
   // Google, with a stand-in for its server.
   const viaGoogle = async (account, player, name, verifier = "my-verifier") => {
     const challenge = createHash("sha256").update("my-verifier").digest("hex");
@@ -185,6 +244,7 @@ try {
   check("three reports replace a name", b.me.name === `Player ${bob.id}`, JSON.stringify(b.me));
   check("delete everything", (await call("DELETE", "/me", null, bob)).deleted && (await call("GET", `/standings?day=${dayAt(8)}`, null, bob)).status === 401);
   b = await call("GET", `/board?game=five&range=all&day=${dayAt(8)}`);
+  check("their groups are gone", (await call("GET", `/invite?code=${second.code}`)).status === 404);
   check("deleted player is gone", b.rows.every((x) => x.id !== bob.id));
 } catch (error) {
   console.log(error); console.log(log.slice(-1500)); failed++;
