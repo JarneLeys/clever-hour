@@ -18,7 +18,8 @@ const server = createServer((req, res) => {
 await new Promise((ok) => server.listen(4190, ok));
 
 const failures = [];
-const check = (name, good) => { console.log(good ? "PASS" : "FAIL", name); if (!good) failures.push(name); };
+process.on("uncaughtException", (e) => { console.log(`::error::${e.message.replaceAll("\n", " ").slice(0, 600)}`); process.exit(1); });
+const check = (name, good) => { console.log(good ? "PASS" : "FAIL", name); if (!good) { failures.push(name); if (process.env.CI) console.log(`::error::${engine}: ${name}`); } };
 const shots = fileURLToPath(new URL("../../shots", import.meta.url));
 mkdirSync(shots, { recursive: true });
 

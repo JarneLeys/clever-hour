@@ -87,6 +87,7 @@ legend { padding: 0 0 8px; font-weight: 700; }
   .dial { width: min(100%, 41vh); }
   .dial-area { padding: 8px 0; }
   .quarter { padding-left: 11px; padding-right: 11px; }
+  .quarter:nth-child(n + 3) { padding: 0 11px 9%; }
   .quarter .name { font-size: 16px; }
   .quarter .state { font-size: 13px; }
   .quarter > svg { width: 24px; height: 24px; }
