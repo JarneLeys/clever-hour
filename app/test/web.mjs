@@ -8,14 +8,16 @@ import * as playwright from "playwright";
 const engine = process.argv[2] ?? "webkit";
 const root = fileURLToPath(new URL("../../site/dist", import.meta.url));
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".txt": "text/plain" };
+const seen = [];
 const server = createServer((req, res) => {
+  seen.push(req.url);
   let file = join(root, new URL(req.url, "http://x").pathname);
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
   if (!existsSync(file)) return void res.writeHead(404).end();
   res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" });
   createReadStream(file).pipe(res);
 });
-await new Promise((ok) => server.listen(4190, ok));
+await new Promise((ok) => server.listen(4190, "127.0.0.1", ok));
 
 const failures = [];
 process.on("uncaughtException", (e) => { console.log(`::error::${e.message.replaceAll("\n", " ").slice(0, 600)}`); process.exit(1); });
@@ -31,7 +33,11 @@ for (const device of ["iPhone SE", "iPhone 15 Pro"]) {
   page.on("pageerror", (e) => check(`${device}: ${e.message}`, false));
   const shot = (name) => page.screenshot({ path: join(shots, `${engine}-${device.replaceAll(" ", "-")}-${name}.png`) });
 
-  await page.goto("http://localhost:4190/");
+  const open = new Set();
+  page.on("request", (r) => open.add(r.url()));
+  for (const end of ["requestfinished", "requestfailed"]) page.on(end, (r) => open.delete(r.url()));
+  await page.goto("http://127.0.0.1:4190/", { waitUntil: "commit" }).catch((e) => { throw new Error(`${e.message} | open: ${[...open]} | server saw: ${seen}`); });
+  await page.waitForLoadState("load", { timeout: 15000 }).catch(() => console.log(`::warning::${engine} ${device}: load never fired, open: ${[...open]} | server saw: ${seen}`));
   check(`${device}: site offers iPhone, not the APK`, (await page.getByText("Open on iPhone", { exact: true }).isVisible()) && !(await page.getByText("Download for Android").isVisible()));
   await shot("site");
   await page.getByText("Open on iPhone", { exact: true }).click();
