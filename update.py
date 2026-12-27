@@ -95,7 +95,7 @@ try:
     shell("input keyevent 82")
 
     start_old()
-    if version() != "0.0.1":
+    if version() != "0.1.23":
         fail("The old version is not installed")
     if not find(r"is ready\. Install it now", 150):
         fail("The app did not offer the update")

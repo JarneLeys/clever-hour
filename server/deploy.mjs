@@ -3,6 +3,18 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
+if (!process.env.CLOUDFLARE_API_TOKEN && process.env.API_URL) {
+  // The server is online already and is not updated from here.
+  const url = process.env.API_URL.trim().replace(/\/+$/, "");
+  const up = await fetch(`${url}/v1/health`).then((r) => r.ok, () => false);
+  if (!up) {
+    console.log("::error::The ranking at API_URL does not answer.");
+    process.exit(1);
+  }
+  console.log("::notice::Using the ranking that is online already.");
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `api=${url}\n`);
+  process.exit(0);
+}
 if (!process.env.CLOUDFLARE_API_TOKEN) {
   console.log("::notice::The ranking is not online yet. Add the secret CLOUDFLARE_API_TOKEN to deploy it.");
   process.exit(0);
@@ -46,6 +58,12 @@ if (GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {
   wrangler("secret", "bulk", file, "-c", "wrangler.deploy.json");
   rmSync(file);
   console.log("::notice::Signing in with Google is on.");
+}
+if (process.env.LEGACY_APP_ID) {
+  const file = `${process.env.RUNNER_TEMP ?? "/tmp"}/legacy.json`;
+  writeFileSync(file, JSON.stringify({ LEGACY_APP_ID: process.env.LEGACY_APP_ID.trim() }));
+  wrangler("secret", "bulk", file, "-c", "wrangler.deploy.json");
+  rmSync(file);
 }
 if (!url) throw new Error("Deployed, but no workers.dev address found");
 // A brand-new address can take a minute before it answers.

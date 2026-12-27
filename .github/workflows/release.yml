@@ -1,147 +1,76 @@
-name: Test, build and publish
+name: Send everybody to the new address
 on:
   push:
     branches: [main]
-  workflow_dispatch:
-
 concurrency: release
 permissions:
   contents: read
-
-env:
-  APP_VERSION: 0.1.${{ github.run_number }}
-  BUILD_NUMBER: ${{ github.run_number }}
-
 jobs:
-  server:
+  move:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
     outputs:
-      api: ${{ steps.deploy.outputs.api }}
+      version: ${{ steps.offer.outputs.version }}
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - name: Test the ranking with simulated players
-        working-directory: server
-        run: |
-          npm ci
-          npm run check
-          npm test
-      - name: Put the ranking online
-        id: deploy
+      - name: Update the ranking server
+        id: server
         working-directory: server
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-        run: node deploy.mjs
-
-  apk:
-    needs: server
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 22 }
-      - uses: actions/setup-java@v6
-        with: { distribution: temurin, java-version: 21 }
-      - name: Test and build the web app
-        working-directory: app
-        run: |
-          npm ci
-          npm run content
-          git diff --exit-code ../shared/data
-          npm run check
-          npm test
-          npm run build
-          npx cap sync android
-      - name: Build the signed APK
-        env:
-          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
-        run: |
-          if [ -z "$SIGNING_KEY" ]; then echo "::error::Add the repository secret SIGNING_KEY first."; exit 1; fi
-          export KEYSTORE_PASSWORD="${SIGNING_KEY%%:*}" KEYSTORE_FILE="$RUNNER_TEMP/key.p12"
-          echo "::add-mask::$KEYSTORE_PASSWORD"
-          printf '%s' "${SIGNING_KEY#*:}" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_FILE"
-          cd app/android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/clever-hour.apk"
-          rm "$KEYSTORE_FILE"
-          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose "$GITHUB_WORKSPACE/clever-hour.apk"
-      - name: Publish the release
+          LEGACY_APP_ID: io.github.jarneleys.cleverhour
+        run: npm ci && npm run check && npm test && node deploy.mjs
+      - name: Offer the new version to installed apps
+        id: offer
         env:
           GH_TOKEN: ${{ github.token }}
-        run: cp clever-hour.apk "clever-hour-$APP_VERSION.apk" && gh release create "v$APP_VERSION" clever-hour.apk "clever-hour-$APP_VERSION.apk" --target "$GITHUB_SHA" --title "Clever Hour $APP_VERSION" --notes "Test version. Install it over the previous one to keep your progress."
-      - name: Build the download site
-        env:
-          API_URL: ${{ needs.server.outputs.api }}
-        run: APK_FILE=clever-hour.apk node site/build.mjs
+          API_URL: ${{ steps.server.outputs.api }}
+        run: |
+          V=$(curl -fsS https://misterpicklestudios.github.io/cleverhour/version.json | python3 -c "import json,sys;print(json.load(sys.stdin)['version'])")
+          FILE="clever-hour-$V-update.apk"
+          curl -fsSL -o "$FILE" "https://github.com/misterpicklestudios/cleverhour/releases/download/v$V/$FILE"
+          # The same file and key as the installed app, or Android would refuse it.
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$BT/aapt" dump badging "$FILE" | grep "package: name='io.github.jarneleys.cleverhour'"
+          gh release download v0.1.23 -p clever-hour-0.1.23.apk -O old.apk
+          [ "$("$BT/apksigner" verify --print-certs old.apk | grep SHA-256 | head -1)" = "$("$BT/apksigner" verify --print-certs "$FILE" | grep SHA-256 | head -1)" ]
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" "$FILE" --target "$GITHUB_SHA" --title "Clever Hour $V" --notes "Clever Hour has moved to a new address. Installed apps update to it by themselves."
+          export V FILE; python3 - <<'P'
+          import hashlib, json, os
+          V, F = os.environ["V"], os.environ["FILE"]
+          json.dump({"version": V, "apk": f"https://github.com/JarneLeys/clever-hour/releases/download/v{V}/{F}", "sha256": hashlib.sha256(open(F, "rb").read()).hexdigest(), "api": os.environ["API_URL"]}, open("site/version.json", "w"))
+          P
+          cat site/version.json
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "::notice::Installed apps get version $V"
       - uses: actions/upload-pages-artifact@v5
-        with: { path: site/dist }
-      - name: Build an old version for the update test
-        env:
-          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
-          APP_VERSION: 0.0.1
-          BUILD_NUMBER: 1
-        run: |
-          export KEYSTORE_PASSWORD="${SIGNING_KEY%%:*}" KEYSTORE_FILE="$RUNNER_TEMP/key.p12"
-          echo "::add-mask::$KEYSTORE_PASSWORD"
-          printf '%s' "${SIGNING_KEY#*:}" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_FILE"
-          cd app && npm run build && npx cap sync android && cd android && ./gradlew assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/old.apk"
-          rm "$KEYSTORE_FILE"
-      - uses: actions/upload-artifact@v7
-        with: { name: old-version, path: old.apk, retention-days: 1 }
-
-  iphone:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 22 }
-      - name: Play the web version in Safari's engine
-        run: |
-          cd app
-          npm ci
-          npm run build
-          node ../site/build.mjs
-          npx playwright install --with-deps webkit
-          node test/web.mjs webkit
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with: { name: iphone-screenshots, path: shots }
-
-  site:
-    needs: [apk, iphone]
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - id: deploy
+        with: { path: site }
+      - id: pages
         uses: actions/deploy-pages@v5
 
-  update:
-    needs: site
+  test:
+    needs: move
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v7
-        with: { name: old-version }
-      - name: Allow hardware acceleration
+      - name: Let the version of today's testers update itself
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_VERSION: ${{ needs.move.outputs.version }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Let an old version update itself on Android 14
-        run: python3 app/test/update.py old.apk
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with: { name: update-screenshots, path: shots }
+          gh release download v0.1.23 -p clever-hour-0.1.23.apk -O old.apk
+          python3 -u update.py old.apk

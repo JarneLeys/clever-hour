@@ -6,13 +6,15 @@ export interface LoginEnv {
   DB: D1Database;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** Id of the app the first testers installed. Its older versions still listen to links with that name. */
+  LEGACY_APP_ID?: string;
   /** Only in the test environment. */
   TEST?: string;
   GOOGLE_TOKEN_URL?: string;
 }
 
-const WEB = "https://jarneleys.github.io/clever-hour/play/";
-const APP = "io.github.jarneleys.cleverhour://login";
+const WEB = "https://misterpicklestudios.github.io/cleverhour/play/";
+const APP = "cleverhour://login";
 const TEN_MINUTES = 600_000;
 
 const text = new TextEncoder();
@@ -90,7 +92,8 @@ const key = (env: LoginEnv) => crypto.subtle.importKey("raw", text.encode(env.GO
 /** Sends the browser to Google. The challenge makes sure that only the app that started can finish. */
 export async function toGoogle(url: URL, env: LoginEnv, now: number): Promise<Response> {
   const challenge = url.searchParams.get("challenge") ?? "";
-  const to = url.searchParams.get("to") === "app" ? "app" : "web";
+  const asked = url.searchParams.get("to");
+  const to = asked === "app" || asked === "link" ? asked : "web";
   if (!hasGoogle(env) || !/^[0-9a-f]{64}$/.test(challenge)) return page("This link does not work", "Go back to Clever Hour and try again.");
   const body = `${challenge}.${to}.${now + TEN_MINUTES}`;
   const state = `${body}.${url64(new Uint8Array(await crypto.subtle.sign("HMAC", await key(env), text.encode(body))))}`;
@@ -139,7 +142,7 @@ export async function fromGoogle(url: URL, env: LoginEnv, now: number): Promise<
     env.DB.prepare(`INSERT INTO tickets (code_hash, challenge, subject_hash, expires_at) VALUES (?, ?, ?, ?)`).bind(await hash(ticket), challenge, await hash(`google:${claims.sub}`), now + TEN_MINUTES),
   ]);
   if (to === "web") return Response.redirect(`${WEB}#login=${ticket}`, 302);
-  return page("You are signed in", "Continue in the app.", `${APP}?ticket=${ticket}`);
+  return page("You are signed in", "Continue in the app.", `${to === "app" && env.LEGACY_APP_ID ? `${env.LEGACY_APP_ID}://login` : APP}?ticket=${ticket}`);
 }
 
 export interface Ticket { subject: string; player: number | null; hash: string }
