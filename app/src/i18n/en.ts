@@ -137,7 +137,8 @@ export const t = {
     wordsText:
       "Based on SCOWL, copyright 2000-2016 by Kevin Atkinson, through the wordlist-english package (MIT). Daily answers were picked by hand from that list.",
     facts: "Facts",
-    factsText: "On This Day is written for this app and links to English Wikipedia, whose text is available under CC BY-SA 4.0.",
+    factsText:
+      "The main events were written for this app and compared with English Wikipedia. Many of the short facts come from its \"On this day\" pages, slightly shortened, under CC BY-SA 4.0. Every fact links to its article.",
     questions: "Question data",
     questionsText:
       "Country data: mledoze/countries, Open Database License. Word frequencies used to rank answers: FrequencyWords by Hermit Dave, CC BY-SA 4.0. Everything else was compiled for this app.",

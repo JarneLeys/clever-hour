@@ -11,10 +11,9 @@ import {
 } from "../../shared/solitaire";
 
 describe("On This Day", () => {
-  it("has a story for at least 90 days in a row", () => {
-    for (let i = 0; i < 95; i++) expect(storyFor(addDays(FIRST_DAY, i)), addDays(FIRST_DAY, i)).not.toBeNull();
+  it("has a story for every day of the year", () => {
+    for (let i = 0; i < 366; i++) expect(storyFor(addDays(FIRST_DAY, i)), addDays(FIRST_DAY, i)).not.toBeNull();
     expect(storyFor("2028-02-29")).not.toBeNull();
-    expect(storyFor("2027-07-01")).toBeNull();
   });
   it("gives more points the closer the guess is", () => {
     expect(yearScore(1900, 1900)).toBe(100);

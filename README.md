@@ -26,7 +26,7 @@ The app name and game names live in `app/src/config/app.ts` (the Android label i
 
 Data in `shared/data` is append-only: never reorder it, or past days get different puzzles.
 
-- **On This Day**: `content/sources/on-this-day.txt`, one block per date. Dates without a block leave the game out that day.
+- **On This Day**: `content/sources/on-this-day.txt`, one block for each of the 366 dates, compared with English Wikipedia.
 - **Deep Cut**: `content/sources/deep-cut.txt` and `deep-cut-base.txt`. Rarity is an estimate from the order of the answers.
 - **Five**: `content/sources/five-picks.txt`.
 - **Solitaire**: seeds proven solvable by `content/scripts/solve-klondike.c`. The tests replay all solutions with the app's own rules.

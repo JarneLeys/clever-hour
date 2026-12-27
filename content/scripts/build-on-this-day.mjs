@@ -20,13 +20,13 @@ lines.forEach((line, n) => {
     days[`${m}-${d}`] = day = { y: +year, t: text, s: source, more: [] };
     return;
   }
-  const fact = line.match(/^- (\d{1,4}(?: BC)?) \| (.+) \| ([^|]+)$/);
+  const fact = line.match(/^[-*] (\d{1,4}(?: BC)?) \| (.+) \| ([^|]+)$/);
   if (!fact || !day) return bad('cannot read this line');
   day.more.push([fact[1], fact[2], fact[3]]);
 });
 for (const [key, { more }] of Object.entries(days)) if (more.length < 2 || more.length > 5) problems.push(`${key}: ${more.length} short facts`);
 if (problems.length) throw new Error(`On This Day:\n  ${problems.join('\n  ')}`);
 const keys = Object.keys(days).length;
-if (keys < 90) throw new Error('Fewer than 90 days of facts');
+if (keys !== 366) throw new Error(`${keys} dates instead of 366`);
 writeFileSync(new URL('shared/data/on-this-day.json', root), JSON.stringify(days));
 console.log(`On This Day: ${keys} dates, ${Object.values(days).reduce((n, d) => n + d.more.length, 0)} short facts`);
