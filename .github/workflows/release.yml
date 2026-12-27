@@ -45,6 +45,8 @@ jobs:
           "$BT/aapt" dump badging "$FILE" | grep "package: name='io.github.jarneleys.cleverhour'"
           gh release download v0.1.23 -p clever-hour-0.1.23.apk -O old.apk
           [ "$("$BT/apksigner" verify --print-certs old.apk | grep SHA-256 | head -1)" = "$("$BT/apksigner" verify --print-certs "$FILE" | grep SHA-256 | head -1)" ]
+          code() { "$BT/aapt" dump badging "$1" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1; }
+          if [ "$(code "$FILE")" -le "$(code old.apk)" ]; then echo "::error::Android refuses this update: number $(code "$FILE") is not above $(code old.apk)"; exit 1; fi
           gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" "$FILE" --target "$GITHUB_SHA" --title "Clever Hour $V" --notes "Clever Hour has moved to a new address. Installed apps update to it by themselves."
           export V FILE; python3 - <<'P'
           import hashlib, json, os
