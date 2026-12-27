@@ -16,11 +16,10 @@ export const needsHomeScreen = (() => {
   return apple && !matchMedia("(display-mode: standalone)").matches && !(navigator as { standalone?: boolean }).standalone;
 })();
 
-/** Web version only: works offline and asks the browser to keep the saved progress. */
+/** Web version only: asks the browser to keep the saved progress. */
 export function setUpWeb() {
   if (native) return;
   document.addEventListener("touchstart", quiet, { passive: true }); // Safari needs this for :active styles
-  if (import.meta.env.PROD) navigator.serviceWorker?.register("./sw.js").catch(quiet);
   navigator.storage?.persist?.().catch(quiet);
 }
 

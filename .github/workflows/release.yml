@@ -48,7 +48,7 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v$APP_VERSION" clever-hour.apk --target "$GITHUB_SHA" --title "Clever Hour $APP_VERSION" --notes "Test version. Install it over the previous one to keep your progress."
+        run: cp clever-hour.apk "clever-hour-$APP_VERSION.apk" && gh release create "v$APP_VERSION" clever-hour.apk "clever-hour-$APP_VERSION.apk" --target "$GITHUB_SHA" --title "Clever Hour $APP_VERSION" --notes "Test version. Install it over the previous one to keep your progress."
       - name: Build the download site
         run: APK_FILE=clever-hour.apk node site/build.mjs
       - uses: actions/upload-pages-artifact@v5

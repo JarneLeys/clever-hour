@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url';
 const path = (p) => fileURLToPath(new URL(p, import.meta.url));
 const QRCode = createRequire(path('../app/package.json'))('qrcode');
 const SITE = process.env.SITE_URL ?? 'https://jarneleys.github.io/clever-hour/';
-const APK = 'https://github.com/JarneLeys/clever-hour/releases/latest/download/clever-hour.apk';
+const VERSION = process.env.APP_VERSION ?? 'dev';
+// The version is in the file name, so nobody installs an older download by mistake.
+const APK = `https://github.com/JarneLeys/clever-hour/releases/download/v${VERSION}/clever-hour-${VERSION}.apk`;
 const file = process.env.APK_FILE;
 
 const qr = (await QRCode.toString(SITE, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#231a12', light: '#ffffff' } }))
@@ -15,12 +17,13 @@ const qr = (await QRCode.toString(SITE, { type: 'svg', margin: 0, errorCorrectio
 const values = {
   QR: qr,
   APK,
-  VERSION: process.env.APP_VERSION ?? 'dev',
+  VERSION,
   SIZE: file && existsSync(file) ? `${(statSync(file).size / 1e6).toFixed(1)} MB` : 'size unknown',
 };
 rmSync(path('dist'), { recursive: true, force: true });
 mkdirSync(path('dist'));
 writeFileSync(path('dist/index.html'), readFileSync(path('index.html'), 'utf8').replace(/{{(\w+)}}/g, (_, k) => values[k]));
+writeFileSync(path('dist/version.json'), JSON.stringify({ version: VERSION, apk: APK }));
 cpSync(path('../app/public/icon.svg'), path('dist/icon.svg'));
 cpSync(path('../app/node_modules/@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2'), path('dist/gabarito.woff2'));
 cpSync(path('../app/dist'), path('dist/play'), { recursive: true });

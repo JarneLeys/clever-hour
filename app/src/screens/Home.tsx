@@ -35,6 +35,8 @@ export function Home() {
         )}
       </header>
 
+      {store.update && <a class="update" href={store.update} target="_blank" rel="noopener">{t.home.update}</a>}
+
       <div class="dial-area">
         <div class="dial">
           {dial.map((id) => <Quarter key={id} id={id} />)}

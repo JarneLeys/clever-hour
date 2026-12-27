@@ -23,9 +23,12 @@ export const store = {
   route: { name: "home" } as Route,
   settings: { theme: "system", vibration: true } as Settings,
   helpSeen: [] as GameId[],
+  /** Link to a newer APK, if there is one. */
+  update: null as string | null,
 };
 
 const changed = () => listeners.forEach((listener) => listener());
+export const touch = changed;
 
 export function useStore() {
   const [, redraw] = useReducer((n: number) => n + 1, 0);

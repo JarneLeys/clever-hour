@@ -2,6 +2,8 @@
 export const APP_NAME = "Clever Hour";
 export const APP_ID = "io.github.jarneleys.cleverhour";
 
+export const SITE_URL = "https://jarneleys.github.io/clever-hour/";
+
 export const GAME_NAMES = {
   "on-this-day": "On This Day",
   "deep-cut": "Deep Cut",

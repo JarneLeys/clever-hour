@@ -66,6 +66,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .home h1 { font-size: 38px; line-height: 1; font-weight: 800; letter-spacing: -.5px; }
 .home header p { margin-top: 5px; }
 .streak { flex: none; display: flex; align-items: center; gap: 5px; margin-top: 2px; padding: 8px 14px; border-radius: 20px; background: var(--ink); color: var(--ground); font-size: 15px; line-height: 1.2; font-weight: 700; }
+.update { flex: none; display: grid; place-items: center; min-height: 48px; margin-top: 12px; padding: 6px 16px; border-radius: 24px; background: var(--ink); color: var(--ground); font-size: 16px; font-weight: 700; text-align: center; }
 .dial-area { flex: 1; display: grid; place-items: center; padding: 16px 0; }
 .dial { position: relative; width: min(100%, 47vh, 400px); aspect-ratio: 1; display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 8px; }
 .quarter { --c: var(--ink); display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 0 15px 15%; background: var(--card); color: var(--c); border: 4px solid var(--c); font-weight: 700; text-align: left; align-items: flex-start; transition: transform .12s; }
