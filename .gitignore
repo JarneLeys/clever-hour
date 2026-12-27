@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.p12
+*.keystore
+*.jks
+*signing-key*
+.env*

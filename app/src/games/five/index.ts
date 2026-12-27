@@ -1,0 +1,25 @@
+import { FIRST_DAY } from "../../../../shared/days";
+import { fiveScore, isOver, isSolved, MAX_GUESSES, wordFor } from "../../../../shared/five";
+import { t } from "../../i18n/en";
+import type { GameModule } from "../types";
+import { FiveScreen } from "./FiveScreen";
+
+export interface FiveState {
+  guesses: string[];
+}
+
+export const five: GameModule<string, FiveState> = {
+  id: "five",
+  activeFrom: FIRST_DAY,
+  load: wordFor,
+  status: (answer, { guesses }) => (isOver(guesses, answer) ? "done" : "playing"),
+  score: (answer, { guesses }) => fiveScore(guesses, answer),
+  progress: (_, { guesses }) => guesses.length / MAX_GUESSES,
+  summary: (answer, { guesses }) =>
+    isSolved(guesses, answer)
+      ? t.five.solvedShort(guesses.length)
+      : isOver(guesses, answer)
+        ? t.five.missedShort
+        : t.five.dial(guesses.length, MAX_GUESSES),
+  Screen: FiveScreen,
+};

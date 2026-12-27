@@ -1,0 +1,125 @@
+import { useLayoutEffect, useReducer } from "preact/hooks";
+import { addDays, localDay, type Day } from "../../../shared/days";
+import { streak } from "../../../shared/streak";
+import type { GameId } from "../config/app";
+import { activeGames, gameById } from "../games/registry";
+import { openDb, saveMeta, savePlay, type Meta, type Play, type Settings } from "./db";
+
+export type Route =
+  | { name: "home" }
+  | { name: "game"; gameId: GameId; date: Day }
+  | { name: "settings" }
+  | { name: "credits" };
+
+const key = (date: Day, gameId: GameId) => `${date}/${gameId}`;
+
+const listeners = new Set<() => void>();
+const plays = new Map<string, Play>();
+
+export const store = {
+  ready: false,
+  canSave: true,
+  today: localDay(new Date()),
+  route: { name: "home" } as Route,
+  settings: { theme: "system", vibration: true } as Settings,
+  helpSeen: [] as GameId[],
+};
+
+const changed = () => listeners.forEach((listener) => listener());
+
+export function useStore() {
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  // Layout effect: subscribes before the first paint, so a fast database never goes unnoticed.
+  useLayoutEffect(() => {
+    const listener = () => redraw(undefined as never);
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  }, []);
+  return store;
+}
+
+export async function start() {
+  let open: Meta["open"] = null;
+  try {
+    const saved = await openDb();
+    saved.plays.forEach((play) => plays.set(key(play.date, play.gameId), play));
+    Object.assign(store.settings, saved.meta.settings);
+    store.helpSeen = saved.meta.helpSeen ?? [];
+    open = saved.meta.open ?? null;
+  } catch (error) {
+    console.error(error);
+    store.canSave = false;
+  }
+  store.ready = true;
+  history.replaceState({ name: "home" }, "");
+  // The day changed while a game was open and Android closed the app: let the player finish it.
+  if (open && open.date === addDays(store.today, -1) && getPlay(open.date, open.gameId)?.status === "playing")
+    go({ name: "game", ...open });
+  changed();
+}
+
+/** Called often. Moves the app to the new day; an open game keeps its own date. */
+export function checkDay() {
+  const now = localDay(new Date());
+  if (now !== store.today) {
+    store.today = now;
+    changed();
+  }
+}
+
+export const getPlay = (date: Day, gameId: GameId) => plays.get(key(date, gameId));
+
+export function putState(date: Day, gameId: GameId, state: unknown) {
+  const game = gameById(gameId);
+  const puzzle = game.load(date);
+  const done = game.status(puzzle, state) === "done";
+  const play: Play = {
+    date,
+    gameId,
+    state,
+    status: done ? "done" : "playing",
+    score: done ? game.score(puzzle, state) : null,
+    mode: getPlay(date, gameId)?.mode ?? (date === store.today ? "daily" : "archive"),
+    updatedAt: Date.now(),
+  };
+  plays.set(key(date, gameId), play);
+  savePlay(play);
+  changed();
+}
+
+export function currentStreak(): { days: number; full: boolean } {
+  const finished = [...plays.values()].filter((p) => p.mode === "daily" && p.status === "done");
+  return {
+    days: streak(new Set(finished.map((p) => p.date)), store.today),
+    full: activeGames(store.today).every((g) => getPlay(store.today, g.id)?.status === "done"),
+  };
+}
+
+export function setSettings(change: Partial<Settings>) {
+  store.settings = { ...store.settings, ...change };
+  saveMeta("settings", store.settings);
+  changed();
+}
+
+export function markHelpSeen(gameId: GameId) {
+  if (store.helpSeen.includes(gameId)) return;
+  store.helpSeen = [...store.helpSeen, gameId];
+  saveMeta("helpSeen", store.helpSeen);
+  changed();
+}
+
+const show = (route: Route) => {
+  store.route = route;
+  saveMeta("open", route.name === "game" ? { date: route.date, gameId: route.gameId } : null);
+  scrollTo(0, 0);
+  changed();
+};
+
+export function go(route: Route) {
+  history.pushState(route, "");
+  show(route);
+}
+
+export const back = () => history.back();
+
+addEventListener("popstate", (event) => show((event.state as Route) ?? { name: "home" }));

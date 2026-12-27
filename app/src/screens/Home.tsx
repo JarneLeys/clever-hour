@@ -1,0 +1,109 @@
+import { useEffect, useState } from "preact/hooks";
+import { msToMidnight, type Day } from "../../../shared/days";
+import { APP_NAME, GAME_NAMES, type GameId } from "../config/app";
+import { currentStreak, getPlay, go, store } from "../core/store";
+import { activeGames, dial } from "../games/registry";
+import { t } from "../i18n/en";
+import { Icon } from "../ui/Icon";
+
+const longDate = (day: Day) =>
+  new Intl.DateTimeFormat(t.locale, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(
+    new Date(`${day}T00:00:00Z`),
+  );
+
+export function Home() {
+  const { today } = store;
+  const games = activeGames(today);
+  const doneCount = games.filter((g) => getPlay(today, g.id)?.status === "done").length;
+  const allDone = doneCount === games.length;
+  const next =
+    games.find((g) => getPlay(today, g.id)?.status === "playing") ?? games.find((g) => !getPlay(today, g.id));
+  const { days, full } = currentStreak();
+
+  return (
+    <main class="home">
+      <header>
+        <div>
+          <h1>{APP_NAME}</h1>
+          <p>{longDate(today)}</p>
+        </div>
+        {days > 0 && (
+          <span class="streak" aria-label={t.home.streakLabel(days, full)}>
+            {full && <Icon name="star" size={16} />}
+            {t.home.streak(days)}
+          </span>
+        )}
+      </header>
+
+      <div class="dial-area">
+        <div class="dial">
+          {dial.map((id) => <Quarter key={id} id={id} />)}
+          <div class="hub"><strong>{doneCount}/{games.length}</strong><span>{t.home.done}</span></div>
+        </div>
+      </div>
+
+      <div class="action">
+        {!store.canSave && <p class="warn" role="alert">{t.home.noSave}</p>}
+        {allDone ? (
+          <>
+            <p class="line">{t.home.allDone}</p>
+            <Countdown />
+          </>
+        ) : (
+          next && (
+            <>
+              <p class="line">{getPlay(today, next.id) ? t.home.waiting : t.home.fresh}</p>
+              <button class={`big game-${next.id}`} onClick={() => go({ name: "game", gameId: next.id, date: today })}>
+                {(getPlay(today, next.id) ? t.home.resume : t.home.play)(GAME_NAMES[next.id])}
+              </button>
+            </>
+          )
+        )}
+      </div>
+    </main>
+  );
+}
+
+function Quarter({ id }: { id: GameId }) {
+  const { today } = store;
+  const game = activeGames(today).find((g) => g.id === id);
+  const name = <span class="name">{GAME_NAMES[id]}</span>;
+
+  if (!game)
+    return (
+      <div class="quarter soon">
+        <Icon name={id} size={30} />
+        {name}
+        <span class="state">{t.home.soon}</span>
+      </div>
+    );
+
+  const play = getPlay(today, id);
+  const puzzle = game.load(today);
+  const status = play?.status ?? "new";
+  const fill = status === "playing" ? game.progress(puzzle, play!.state) : 0;
+  return (
+    <button
+      class={`quarter game-${id} ${status}`}
+      style={{ "--fill": `${Math.round(fill * 100)}%` }}
+      onClick={() => go({ name: "game", gameId: id, date: today })}
+    >
+      <Icon name={id} size={30} />
+      {name}
+      <span class="state">
+        <Icon name={status === "done" ? "check" : status === "playing" ? "half" : "empty"} size={14} />
+        {play ? game.summary(puzzle, play.state) : t.home.isNew}
+      </span>
+    </button>
+  );
+}
+
+function Countdown() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 15_000);
+    return () => clearInterval(timer);
+  }, []);
+  const minutes = Math.ceil(msToMidnight(now) / 60_000);
+  return <p class="countdown">{t.home.next(Math.floor(minutes / 60), minutes % 60)}</p>;
+}

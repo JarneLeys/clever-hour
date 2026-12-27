@@ -1,0 +1,25 @@
+// Builds the download site into site/dist. Run after `npm run build` in app/.
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const path = (p) => fileURLToPath(new URL(p, import.meta.url));
+const QRCode = createRequire(path('../app/package.json'))('qrcode');
+const SITE = process.env.SITE_URL ?? 'https://jarneleys.github.io/clever-hour/';
+const APK = 'https://github.com/JarneLeys/clever-hour/releases/latest/download/clever-hour.apk';
+const file = process.env.APK_FILE;
+
+const qr = (await QRCode.toString(SITE, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#231a12', light: '#ffffff' } }))
+  .replace('<svg ', '<svg role="img" aria-label="QR code that opens this page" ');
+const values = {
+  QR: qr,
+  APK,
+  VERSION: process.env.APP_VERSION ?? 'dev',
+  SIZE: file && existsSync(file) ? `${(statSync(file).size / 1e6).toFixed(1)} MB` : 'size unknown',
+};
+rmSync(path('dist'), { recursive: true, force: true });
+mkdirSync(path('dist'));
+writeFileSync(path('dist/index.html'), readFileSync(path('index.html'), 'utf8').replace(/{{(\w+)}}/g, (_, k) => values[k]));
+cpSync(path('../app/public/icon.svg'), path('dist/icon.svg'));
+cpSync(path('../app/node_modules/@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2'), path('dist/gabarito.woff2'));
+cpSync(path('../app/dist'), path('dist/play'), { recursive: true });
