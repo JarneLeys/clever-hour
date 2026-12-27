@@ -17,7 +17,7 @@ const server = createServer((req, res) => {
   res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" });
   createReadStream(file).pipe(res);
 });
-await new Promise((ok) => server.listen(4190, "127.0.0.1", ok));
+await new Promise((ok) => server.listen(8123, "127.0.0.1", ok));
 
 const failures = [];
 process.on("uncaughtException", (e) => { console.log(`::error::${e.message.replaceAll("\n", " ").slice(0, 600)}`); process.exit(1); });
@@ -36,7 +36,7 @@ for (const device of ["iPhone SE", "iPhone 15 Pro"]) {
   const open = new Set();
   page.on("request", (r) => open.add(r.url()));
   for (const end of ["requestfinished", "requestfailed"]) page.on(end, (r) => open.delete(r.url()));
-  await page.goto("http://127.0.0.1:4190/", { waitUntil: "commit" }).catch((e) => { throw new Error(`${e.message} | open: ${[...open]} | server saw: ${seen}`); });
+  await page.goto("http://127.0.0.1:8123/", { waitUntil: "commit" }).catch((e) => { throw new Error(`${e.message} | open: ${[...open]} | server saw: ${seen}`); });
   await page.waitForLoadState("load", { timeout: 15000 }).catch(() => console.log(`::warning::${engine} ${device}: load never fired, open: ${[...open]} | server saw: ${seen}`));
   check(`${device}: site offers iPhone, not the APK`, (await page.getByText("Open on iPhone", { exact: true }).isVisible()) && !(await page.getByText("Download for Android").isVisible()));
   await shot("site");
