@@ -189,6 +189,12 @@ legend { padding: 0 0 8px; font-weight: 700; }
 .ranking .sheet p { font-size: 16px; line-height: 1.35; margin: 8px 0; }
 .ranking .sheet .big { margin-top: 10px; background: #231a12; }
 
+/* Question to save online */
+.save { margin-bottom: 0; max-width: 480px; width: 100%; padding: 26px 20px calc(18px + var(--bottom)); border-radius: 28px 28px 0 0; text-align: center; animation: panel-up .35s cubic-bezier(.2, .9, .3, 1); }
+.save h2 { font-size: 28px; outline: 0; }
+.save .google, .save .big { width: 100%; }
+.save .big { background: #231a12; color: #ffcf4d; }
+
 /* Your player */
 .account > * { flex: none; }
 .account form { display: grid; gap: 12px; }

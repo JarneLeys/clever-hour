@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { SITE_URL } from "../config/app";
+import { loadOptions } from "./account";
 import { sync } from "./ranking";
 import { setApi, store, touch, type Update } from "./store";
 import { isNewer } from "./version";
@@ -22,6 +23,7 @@ async function askSite() {
     const latest = (await answer.json()) as Latest;
     if (!import.meta.env.VITE_API) setApi(latest.api ?? null);
     void sync();
+    void loadOptions();
     if (Capacitor.isNativePlatform() && isNewer(latest.version, __VERSION__)) void fetchUpdate(latest);
   } catch {
     // Offline, or the site is away: the games work without it.

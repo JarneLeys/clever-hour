@@ -17,7 +17,7 @@ export function Account() {
       <button class="round" aria-label={t.back} onClick={back}><Icon name="back" /></button>
       {!api ? <><h1>{a.title}</h1><p>{t.ranking.noServer}</p></>
         : pending.busy ? <p class="wait" role="status">{a.busy}</p>
-        : pending.needsName ? <><h1>{a.pickTitle}</h1><p>{a.pickText}</p><OneField label={a.name} button={a.join} max={NAME_MAX} onSave={(name) => finishGoogle(name)} /></>
+        : pending.needsName ? <><h1>{a.pickTitle}</h1><p>{a.pickText}</p><OneField label={a.name} button={a.join} max={NAME_MAX} onSave={(name) => finishGoogle(name)} /><Stored /></>
         : ranking.status === "on" ? <Player name={ranking.name} logins={ranking.logins ?? []} code={ranking.code} />
         : <Welcome />}
     </main>
@@ -54,7 +54,7 @@ function OneField({ label, start = "", button, max, onSave }: { label: string; s
   );
 }
 
-const GoogleButton = ({ text }: { text: string }) => (
+export const GoogleButton = ({ text }: { text: string }) => (
   <button class="google" onClick={() => void startGoogle()}>
     <svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true">
       <path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z" />
@@ -65,6 +65,8 @@ const GoogleButton = ({ text }: { text: string }) => (
     {text}
   </button>
 );
+
+const Stored = () => <p class="small">{a.stored} <a href={`${SITE_URL}privacy.html`} target="_blank" rel="noopener">{a.privacy}</a></p>;
 
 function Welcome() {
   const [coded, setCoded] = useState(false);
@@ -78,7 +80,7 @@ function Welcome() {
         ? <OneField label={a.codeLabel} button={a.signIn} max={24} onSave={useCode} />
         : <OneField label={a.name} button={a.join} max={NAME_MAX} onSave={join} />}
       <button class="quiet" onClick={() => setCoded(!coded)}>{coded ? a.newHere : a.haveCode}</button>
-      <p class="small">{a.stored} <a href={`${SITE_URL}privacy.html`} target="_blank" rel="noopener">{a.privacy}</a></p>
+      <Stored />
       {store.ranking.status === "ask" && <button class="quiet" onClick={() => { setRanking({ status: "off" }); back(); }}>{a.later}</button>}
     </>
   );

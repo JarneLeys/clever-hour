@@ -31,7 +31,7 @@ export function NextButton({ date, gameId }: { date: Day; gameId: GameId }) {
   return <><RankLine date={date} gameId={gameId} /><Onward date={date} /></>;
 }
 
-const ordinal = (n: number) => {
+export const ordinal = (n: number) => {
   const end = { one: "st", two: "nd", few: "rd", other: "th" } as Record<string, string>;
   return `${n}${end[new Intl.PluralRules("en", { type: "ordinal" }).select(n)]}`;
 };

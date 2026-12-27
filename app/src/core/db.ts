@@ -49,6 +49,8 @@ export interface Meta {
   api: string | null;
   /** Kept while the player is away at Google. */
   login: string | null;
+  /** When the player last said "not now" to saving online. */
+  saveAsked: number;
 }
 
 function migrate(db: IDBDatabase, from: number) {

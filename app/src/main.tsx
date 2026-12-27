@@ -3,7 +3,7 @@ import { Component, render, type ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
 import { APP_NAME } from "./config/app";
 import { calm, watchMotion } from "./core/motion";
-import { watchLogin } from "./core/account";
+import { loadOptions, watchLogin } from "./core/account";
 import { watchRanking } from "./core/ranking";
 import { listenToBackButton, setBars, setUpWeb } from "./core/device";
 import { watchUpdates } from "./core/update";
@@ -12,6 +12,7 @@ import { gameById } from "./games/registry";
 import { t } from "./i18n/en";
 import { Home } from "./screens/Home";
 import { Account } from "./screens/Account";
+import { SavePrompt } from "./screens/SavePrompt";
 import { Ranking } from "./screens/Ranking";
 import { Credits, Settings } from "./screens/Settings";
 import "./styles.css";
@@ -61,6 +62,7 @@ function Root() {
   return (
     <>
       {route.name === "home" ? <Home /> : route.name === "ranking" ? <Ranking /> : <Settings />}
+      <SavePrompt />
       <nav class="tabs">
         {(["home", "ranking", "settings"] as const).map((name) => (
           <button key={name} aria-current={route.name === name ? "page" : undefined} onClick={() => openTab(name)}>{t.nav[name]}</button>
@@ -74,6 +76,7 @@ render(<Guard><Root /></Guard>, document.getElementById("app")!);
 start().then(() => {
   watchRanking();
   watchLogin();
+  void loadOptions();
 });
 watchMotion(touch);
 listenToBackButton();

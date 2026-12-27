@@ -96,6 +96,15 @@ export const t = {
       server: "The server has a problem. Try again later.",
     } as Record<string, string>,
   },
+  savePrompt: {
+    title: "Save your progress?",
+    playing: (rank: string, n: number) => `You are ${rank} of ${n} today. Do not lose your place.`,
+    text: "Your games are only on this phone now. Save them online to keep your results and your place in the ranking, also on a new phone.",
+    known: "Only this phone knows you are this player. Make sure you can get your results and your place back, also on a new phone.",
+    save: "Save my progress",
+    other: "Save without Google",
+    later: "Not now",
+  },
   account: {
     title: "Your player",
     joinTitle: "Join the ranking",

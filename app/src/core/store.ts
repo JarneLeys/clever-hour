@@ -34,6 +34,7 @@ export const store = {
   helpSeen: [] as GameId[],
   ranking: { status: "ask" } as Ranking,
   login: null as string | null,
+  saveAsked: 0,
   api: (import.meta.env.VITE_API ?? null) as string | null,
   /** A newer version of the Android app. */
   update: null as Update | null,
@@ -63,6 +64,7 @@ export async function start() {
     store.ranking = saved.meta.ranking ?? store.ranking;
     store.api ??= saved.meta.api ?? null;
     store.login = saved.meta.login ?? null;
+    store.saveAsked = saved.meta.saveAsked ?? 0;
     open = saved.meta.open ?? null;
   } catch (error) {
     console.error(error);
@@ -124,6 +126,12 @@ export function setRanking(ranking: Ranking) {
 export async function setLogin(login: string | null) {
   store.login = login;
   await saveMeta("login", login);
+}
+
+export function notNow() {
+  store.saveAsked = Date.now();
+  void saveMeta("saveAsked", store.saveAsked);
+  changed();
 }
 
 export function setApi(api: string | null) {

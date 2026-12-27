@@ -15,6 +15,16 @@ export const pending = { ticket: null as string | null, needsName: false, busy: 
 let google: boolean | null = null;
 /** Signing in with Google only shows when the server can do it. */
 export const hasGoogle = () => google === true;
+/** The player has something to lose: a finished game, and no way back to it on another phone. Asks again after a week. */
+export function shouldOfferSaving(): boolean {
+  const { ranking, saveAsked, route } = store;
+  const unsafe = ranking.status === "ask" || (ranking.status === "on" && !ranking.logins?.length);
+  return (
+    google !== null && unsafe && (route.name === "home" || route.name === "ranking") &&
+    Date.now() - saveAsked > 7 * 86_400_000 && allPlays().some((p) => p.status === "done")
+  );
+}
+
 export async function loadOptions() {
   if (google !== null || !store.api) return;
   try {
