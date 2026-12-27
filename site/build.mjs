@@ -12,18 +12,21 @@ const VERSION = process.env.APP_VERSION ?? 'dev';
 const APK = `https://github.com/JarneLeys/clever-hour/releases/download/v${VERSION}/clever-hour-${VERSION}.apk`;
 const file = process.env.APK_FILE;
 
-const qr = (await QRCode.toString(SITE, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#231a12', light: '#ffffff' } }))
-  .replace('<svg ', '<svg role="img" aria-label="QR code that opens this page" ');
+// The code opens this page and starts the right install at once.
+const INSTALL = `${SITE}?install`;
+const qr = (await QRCode.toString(INSTALL, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#231a12', light: '#ffffff' } }))
+  .replace('<svg ', '<svg role="img" aria-label="QR code that installs Clever Hour" ');
 const values = {
   QR: qr,
   APK,
   VERSION,
+  INSTALL,
   SIZE: file && existsSync(file) ? `${(statSync(file).size / 1e6).toFixed(1)} MB` : 'size unknown',
 };
 rmSync(path('dist'), { recursive: true, force: true });
 mkdirSync(path('dist'));
 writeFileSync(path('dist/index.html'), readFileSync(path('index.html'), 'utf8').replace(/{{(\w+)}}/g, (_, k) => values[k]));
-writeFileSync(path('dist/version.json'), JSON.stringify({ version: VERSION, apk: APK, api: process.env.API_URL || null }));
+writeFileSync(path('dist/version.json'), JSON.stringify({ version: VERSION, apk: APK, sha256: file && existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : null, api: process.env.API_URL || null }));
 cpSync(path('privacy.html'), path('dist/privacy.html'));
 cpSync(path('../app/public/icon.svg'), path('dist/icon.svg'));
 cpSync(path('../app/node_modules/@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2'), path('dist/gabarito.woff2'));

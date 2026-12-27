@@ -53,6 +53,11 @@ Going online: add the repository secret `CLOUDFLARE_API_TOKEN` (permissions: Wor
 
 To hide a suspicious player: `npx wrangler d1 execute DB --remote --command "UPDATE players SET hidden = 1 WHERE id = 123"`.
 
+## Updates on Android
+
+`version.json` on the website names the newest APK and its SHA-256. The app downloads it (`UpdaterPlugin.java`), checks it and offers to install it. From Android 12 on it installs quietly when the player leaves the app, once the player has allowed installs from Clever Hour. After every release the `update` job lets an old version update itself on an emulator.
+Google Play does not allow this: remove the plugin and its two permissions before publishing there.
+
 ## Releases
 
 Every push to `main` runs the tests, builds a signed APK, publishes it as a release and updates the download page.

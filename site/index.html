@@ -10,7 +10,15 @@
 <link rel="apple-touch-icon" href="play/icon-180.png">
 <script>
 if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) document.documentElement.className = "ios";
-else if (/Android/.test(navigator.userAgent)) document.documentElement.className = "android";
+else if (/Android/.test(navigator.userAgent)) {
+  document.documentElement.className = "android";
+  // Scanned the code or opened the invite link: start the download right away, but not again after going back.
+  if (location.search === "?install") {
+    document.documentElement.className = "android install";
+    history.replaceState(null, "", location.pathname);
+    addEventListener("load", () => setTimeout(() => (location.href = "{{APK}}"), 600));
+  }
+}
 </script>
 <style>
 @font-face { font-family: Gabarito; src: url(gabarito.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
@@ -29,7 +37,10 @@ p { margin: 0; }
 .meta { margin-top: 10px; font-size: 16px; text-align: center; }
 .get + .meta + .get { margin-top: 18px; }
 .ios .for-android, .android .for-ios { display: none; }
+.started { display: none; }
+.android.install .started { display: block; margin-bottom: 14px; padding: 14px 20px; border-radius: 22px; background: #fff; font-weight: 700; text-align: center; }
 .qr { display: none; }
+.qr a { overflow-wrap: anywhere; }
 .white { background: #fff; border-radius: 28px; padding: 26px 24px; }
 ol { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; }
 a { color: inherit; }
@@ -56,6 +67,7 @@ a { color: inherit; }
       <p class="lead">A fresh set of small games every day. The same set for everyone, new at midnight.</p>
     </div>
     <div class="phone">
+      <p class="started for-android" role="status">Your download has started. No download? Tap the button.</p>
       <a class="get for-android" href="{{APK}}">Download for Android</a>
       <p class="meta for-android">Version {{VERSION}}, {{SIZE}}. Android 7 or newer.</p>
       <a class="get for-ios" href="play/">Open on iPhone</a>
@@ -63,8 +75,8 @@ a { color: inherit; }
     </div>
     <div class="qr">
       {{QR}}
-      <strong>Scan with your phone</strong>
-      <p class="meta">For Android and iPhone. Or <a href="{{APK}}">download the APK here</a>.</p>
+      <strong>Scan to install</strong>
+      <p class="meta">Always the newest version, for Android and iPhone. Or send this link: <a href="{{INSTALL}}">{{INSTALL}}</a></p>
     </div>
   </div>
   <div class="below">
@@ -80,11 +92,12 @@ a { color: inherit; }
     <section class="white for-android">
       <h2>Install on Android</h2>
       <ol>
+        <li>Did a chat app open this page? Open it in Chrome first, or the download may not start.</li>
         <li>Open the file clever-hour-{{VERSION}}.apk on your phone.</li>
         <li>Android asks whether your browser may install apps. Allow it, then go back.</li>
         <li>Tap Install. A warning about an unknown developer is normal, because the app is not on Google Play.</li>
       </ol>
-      <p class="small" style="margin-top: 14px">For an update, install the new version over the old one. Your progress stays. The app tells you when there is a new one.</p>
+      <p class="small" style="margin-top: 14px">You do this once. After that the app fetches new versions itself and your progress stays. Android asks you to confirm the first update. From Android 12 on, later ones install when you leave the app.</p>
     </section>
     <section class="white">
       <h2>This is a test version</h2>

@@ -3,6 +3,7 @@ import { msToMidnight, type Day } from "../../../shared/days";
 import { APP_NAME, GAME_NAMES, type GameId } from "../config/app";
 import { needsHomeScreen } from "../core/device";
 import { currentStreak, getPlay, go, nextGame, store } from "../core/store";
+import { installUpdate } from "../core/update";
 import { activeGames, dial } from "../games/registry";
 import { t } from "../i18n/en";
 import { Icon } from "../ui/Icon";
@@ -35,7 +36,8 @@ export function Home() {
         )}
       </header>
 
-      {store.update && <a class="update" href={store.update} target="_blank" rel="noopener">{t.home.update}</a>}
+      {store.update?.state === "ready" && <button class="update" onClick={installUpdate}>{t.home.update(store.update.version)}</button>}
+      {store.update?.state === "failed" && <a class="update" href={store.update.apk} target="_blank" rel="noopener">{t.home.updateByHand(store.update.version)}</a>}
 
       <div class="dial-area">
         <div class="dial">

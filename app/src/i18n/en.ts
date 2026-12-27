@@ -27,7 +27,8 @@ export const t = {
     allDone: "All done for today.",
     next: (h: number, m: number) => `New set in ${h > 0 ? `${h} h ` : ""}${m} min`,
     addToHome: "To keep your progress, tap Share, then Add to Home Screen.",
-    update: "A new version is ready. Download it",
+    update: (v: string) => `Version ${v} is ready. Install it now`,
+    updateByHand: (v: string) => `Download version ${v}`,
     noSave: "This device blocks storage, so progress will be lost when you close the app.",
   },
   five: {

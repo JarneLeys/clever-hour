@@ -17,6 +17,13 @@ const key = (date: Day, gameId: GameId) => `${date}/${gameId}`;
 const listeners = new Set<() => void>();
 const plays = new Map<string, Play>();
 
+export interface Update {
+  version: string;
+  /** Download link, for when the app cannot fetch the update itself. */
+  apk: string;
+  state: "loading" | "ready" | "failed";
+}
+
 export const store = {
   ready: false,
   canSave: true,
@@ -26,8 +33,8 @@ export const store = {
   helpSeen: [] as GameId[],
   ranking: { status: "ask" } as Ranking,
   api: (import.meta.env.VITE_API ?? null) as string | null,
-  /** Link to a newer APK, if there is one. */
-  update: null as string | null,
+  /** A newer version of the Android app. */
+  update: null as Update | null,
 };
 
 const changed = () => listeners.forEach((listener) => listener());

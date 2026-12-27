@@ -79,6 +79,20 @@ jobs:
         run: APK_FILE=clever-hour.apk node site/build.mjs
       - uses: actions/upload-pages-artifact@v5
         with: { path: site/dist }
+      - name: Build an old version for the update test
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          APP_VERSION: 0.0.1
+          BUILD_NUMBER: 1
+        run: |
+          export KEYSTORE_PASSWORD="${SIGNING_KEY%%:*}" KEYSTORE_FILE="$RUNNER_TEMP/key.p12"
+          echo "::add-mask::$KEYSTORE_PASSWORD"
+          printf '%s' "${SIGNING_KEY#*:}" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_FILE"
+          cd app && npm run build && npx cap sync android && cd android && ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/old.apk"
+          rm "$KEYSTORE_FILE"
+      - uses: actions/upload-artifact@v7
+        with: { name: old-version, path: old.apk, retention-days: 1 }
 
   iphone:
     runs-on: ubuntu-latest
@@ -111,3 +125,21 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v5
+
+  update:
+    needs: site
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: old-version }
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Let an old version update itself on Android 14
+        run: python3 app/test/update.py old.apk
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: update-screenshots, path: shots }

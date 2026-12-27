@@ -1,22 +1,56 @@
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { SITE_URL } from "../config/app";
 import { sync } from "./ranking";
-import { setApi, store, touch } from "./store";
+import { setApi, store, touch, type Update } from "./store";
 import { isNewer } from "./version";
 
 declare const __VERSION__: string;
+
+interface Updater {
+  prepare(options: { url: string; sha256: string }): Promise<void>;
+  install(): Promise<void>;
+  installLater(): Promise<void>;
+}
+const updater = registerPlugin<Updater>("Updater");
+
+interface Latest { version: string; apk: string; sha256?: string | null; api?: string | null }
 
 /** Asks the website for the newest version and the address of the ranking. Sends nothing about the player. */
 async function askSite() {
   try {
     const answer = await fetch(`${SITE_URL}version.json`, { cache: "no-store" });
-    const { version, apk, api } = (await answer.json()) as { version: string; apk: string; api?: string | null };
-    store.update = Capacitor.isNativePlatform() && isNewer(version, __VERSION__) ? apk : null;
-    if (!import.meta.env.VITE_API) setApi(api ?? null);
+    const latest = (await answer.json()) as Latest;
+    if (!import.meta.env.VITE_API) setApi(latest.api ?? null);
     void sync();
-    touch();
+    if (Capacitor.isNativePlatform() && isNewer(latest.version, __VERSION__)) void fetchUpdate(latest);
   } catch {
     // Offline, or the site is away: the games work without it.
+  }
+}
+
+async function fetchUpdate({ version, apk, sha256 }: Latest) {
+  if (store.update?.version === version && store.update.state !== "failed") return;
+  const set = (state: Update["state"]) => {
+    store.update = { version, apk, state };
+    touch();
+  };
+  set("loading");
+  try {
+    await updater.prepare({ url: apk, sha256: sha256 ?? "" });
+    set("ready");
+  } catch {
+    set("failed");
+  }
+}
+
+/** Opens Android's install screen. */
+export async function installUpdate() {
+  const { update } = store;
+  try {
+    await updater.install();
+  } catch {
+    if (update) store.update = { ...update, state: "failed" };
+    touch();
   }
 }
 
@@ -46,7 +80,9 @@ export function watchUpdates() {
   askSite();
   let last = Date.now();
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden || Date.now() - last < 3_600_000) return;
+    // Newer Android versions install by themselves when nobody is playing.
+    if (document.hidden && store.update?.state === "ready" && store.route.name !== "game") void updater.installLater();
+    if (document.hidden || Date.now() - last < 900_000) return;
     last = Date.now();
     askSite();
   });
