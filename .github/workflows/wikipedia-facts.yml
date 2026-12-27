@@ -1,0 +1,20 @@
+name: Fetch Wikipedia anniversaries
+on:
+  push:
+    branches: [wikipedia-facts]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - run: node content/fetch/anniversaries.mjs
+      - name: Save the result on this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add content/fetch/anniversaries.json
+          git commit -m "Wikipedia anniversaries"
+          git push
