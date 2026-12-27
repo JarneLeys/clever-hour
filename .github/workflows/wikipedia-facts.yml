@@ -2,12 +2,15 @@ name: Fetch Wikipedia anniversaries
 on:
   push:
     branches: [wikipedia-facts]
+concurrency:
+  group: wikipedia-facts
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - run: node content/fetch/anniversaries.mjs
