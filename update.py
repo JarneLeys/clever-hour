@@ -73,7 +73,7 @@ def start_old():
 # The website can lag a little behind the release.
 for _ in range(40):
     latest = json.load(urllib.request.urlopen(f"{os.environ['LATEST']}?{time.time()}"))
-    if latest["version"] == WANTED:
+    if latest["version"] == os.environ["SITE_VERSION"]:
         break
     time.sleep(10)
 else:

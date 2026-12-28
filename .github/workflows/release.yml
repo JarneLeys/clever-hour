@@ -147,11 +147,14 @@ jobs:
           APP_VERSION: ${{ needs.update.outputs.version }}
           FROM: ${{ matrix.from }}
         run: |
+          export SITE_VERSION="$APP_VERSION"
           case "$FROM" in
             server) mv before.apk old.apk; export START=0.0.1 LATEST="$STUDIO/version.json" ;;
             0.1.23) gh release download v0.1.23 -p clever-hour-0.1.23.apk -O old.apk; export START=0.1.23 LATEST=https://jarneleys.github.io/clever-hour/version.json ;;
             0.2.4) gh release download v0.2.4 -p clever-hour-0.2.4-update.apk -O old.apk; export START=0.2.4 LATEST="$STUDIO/version.json"
-              if [ "$(curl -fsS "$LATEST" | jq -r '.legacy // "none"')" = none ]; then echo "::notice::The studio site has no way over yet"; exit 0; fi ;;
+              if [ "$(curl -fsS "$LATEST" | jq -r '.legacy // "none"')" = none ]; then echo "::notice::The studio site has no way over any more"; exit 0; fi
+              curl -fsSL -o step.apk "$(curl -fsS "$LATEST" | jq -r .legacy.apk)"
+              export APP_VERSION="$("$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt" dump badging step.apk | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)" ;;
           esac
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
