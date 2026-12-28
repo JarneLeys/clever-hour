@@ -68,7 +68,7 @@ def start_old():
         time.sleep(10)
     # The switch "Allow from this source" that a player turns on at the first update.
     shell(f"appops set {APP} REQUEST_INSTALL_PACKAGES allow")
-    shell(f"am start -n {APP}/.MainActivity")
+    shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
 
 # The website can lag a little behind the release.
 for _ in range(40):
@@ -116,7 +116,7 @@ try:
     shell("input keyevent KEYCODE_HOME")
     if not wait_for_update(90):
         fail("The quiet update did not happen")
-    shell(f"am start -n {APP}/.MainActivity")
+    shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
     if not find(r"Daily|daily set|Clever Hour", 60):
         fail("The new version does not open")
     shot("4-quiet")
