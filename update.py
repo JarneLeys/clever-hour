@@ -72,7 +72,7 @@ def start_old():
 
 # The website can lag a little behind the release.
 for _ in range(40):
-    latest = json.load(urllib.request.urlopen(f"https://jarneleys.github.io/clever-hour/version.json?{time.time()}"))
+    latest = json.load(urllib.request.urlopen(f"{os.environ['LATEST']}?{time.time()}"))
     if latest["version"] == WANTED:
         break
     time.sleep(10)
@@ -95,7 +95,7 @@ try:
     shell("input keyevent 82")
 
     start_old()
-    if version() != "0.1.23":
+    if version() != os.environ["START"]:
         fail("The old version is not installed")
     if not find(r"is ready\. Install it now", 150):
         fail("The app did not offer the update")

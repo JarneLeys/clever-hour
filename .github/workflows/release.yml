@@ -1,78 +1,158 @@
-name: Send everybody to the new address
+name: Keep the first apps up to date
+# The first testers have Clever Hour under an id that Android can never change.
+# This builds every new studio version once more under that id and puts it on the ranking server,
+# at an address only those apps ask for. It also publishes the server itself.
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "23 */4 * * *"
 concurrency: release
 permissions:
   contents: read
+env:
+  APP_ID: io.github.jarneleys.cleverhour
+  STUDIO: https://misterpicklestudios.github.io/cleverhour
+  SERVER: https://clever-hour.misterpicklestudios.workers.dev
 jobs:
-  move:
+  update:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
-      pages: write
-      id-token: write
     outputs:
-      version: ${{ steps.offer.outputs.version }}
-    environment:
-      name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
+      version: ${{ steps.look.outputs.version }}
+      go: ${{ steps.look.outputs.go }}
+      open: ${{ steps.look.outputs.open }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - name: Look for a new version
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(curl -fsS "$STUDIO/version.json?$RANDOM" | jq -r .version)
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          HASH=$(printf %s "$APP_ID" | sha256sum | cut -d' ' -f1)
+          HAVE=$(curl -sS "$SERVER/v1/update?app=$HASH" | jq -r '.version // "none"' || echo none)
+          GO=true; if [ "$V" = "$HAVE" ] && [ "$GITHUB_EVENT_NAME" = schedule ]; then GO=false; fi
+          # The old site only exists while this repository is public.
+          OPEN=$(gh api "repos/$GITHUB_REPOSITORY" --jq '.private|not')
+          printf 'version=%s\nhash=%s\ngo=%s\nopen=%s\n' "$V" "$HASH" "$GO" "$OPEN" | tee -a "$GITHUB_OUTPUT"
+      - if: steps.look.outputs.go == 'true'
+        uses: actions/checkout@v7
+        with: { repository: misterpicklestudios/cleverhour, ref: "v${{ steps.look.outputs.version }}", path: studio, persist-credentials: false }
+      - if: steps.look.outputs.go == 'true'
+        uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - name: Update the ranking server
+      - if: steps.look.outputs.go == 'true'
+        uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - name: Build the app under the first id
+        if: steps.look.outputs.go == 'true'
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.look.outputs.version }}
+        run: |
+          export KEYSTORE_PASSWORD="${SIGNING_KEY%%:*}" KEYSTORE_FILE="$RUNNER_TEMP/key.p12"
+          echo "::add-mask::$KEYSTORE_PASSWORD"
+          printf '%s' "${SIGNING_KEY#*:}" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_FILE"
+          make() {
+            (cd studio/app && APP_VERSION="$1" BUILD_NUMBER="$2" npm run build && npx cap sync android && cd android && chmod +x gradlew && APP_VERSION="$1" BUILD_NUMBER="$2" ./gradlew assembleRelease --no-daemon)
+            cp studio/app/android/app/build/outputs/apk/release/app-release.apk "$3"
+          }
+          (cd studio/app && npm ci)
+          make "$V" "${V##*.}" update.apk
+          if [ "$GITHUB_EVENT_NAME" != schedule ]; then make 0.0.1 1 before.apk; fi
+          rm "$KEYSTORE_FILE"
+          # The same id and key as the installed app, or Android would refuse it.
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$BT/aapt" dump badging update.apk | grep "package: name='$APP_ID'"
+          "$BT/apksigner" verify --print-certs update.apk | grep SHA-256 | grep -oE '[0-9a-f]{64}' | head -1 | tee key.txt
+          cmp key.txt first-key.txt
+      - name: Put the server and the update online
+        if: steps.look.outputs.go == 'true'
         id: server
-        working-directory: server
+        working-directory: studio/server
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          LEGACY_APP_ID: io.github.jarneleys.cleverhour
-        run: npm ci && npm run check && npm test && node deploy.mjs
-      - name: Offer the new version to installed apps
-        id: offer
+          LEGACY_APP_ID: ${{ env.APP_ID }}
+          V: ${{ steps.look.outputs.version }}
+          HASH: ${{ steps.look.outputs.hash }}
+        run: |
+          SUM=$(sha256sum "$GITHUB_WORKSPACE/update.apk" | cut -d' ' -f1)
+          mkdir -p public/u && cp "$GITHUB_WORKSPACE/update.apk" "public/u/${SUM:0:32}.apk"
+          export LEGACY_UPDATE="$(jq -nc --arg app "$HASH" --arg version "$V" --arg path "/u/${SUM:0:32}.apk" --arg sha256 "$SUM" '$ARGS.named')"
+          npm ci && npm run check && npm test && node deploy.mjs
+          for i in $(seq 30); do
+            URL=$(curl -sS "$SERVER/v1/update?app=$HASH" | jq -r "select(.version==\"$V\")|.apk" || true)
+            if [ -n "$URL" ] && curl -fsS -o back.apk "$URL" && [ "$(sha256sum back.apk | cut -d' ' -f1)" = "$SUM" ]; then echo "::notice::The first apps get version $V"; exit 0; fi
+            sleep 5
+          done
+          echo "::error::The update is not online"; exit 1
+      - name: Offer it on the old address too
+        if: steps.look.outputs.go == 'true' && steps.look.outputs.open == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          API_URL: ${{ steps.server.outputs.api }}
+          V: ${{ steps.look.outputs.version }}
         run: |
-          V=$(curl -fsS https://misterpicklestudios.github.io/cleverhour/version.json | python3 -c "import json,sys;print(json.load(sys.stdin)['version'])")
-          FILE="clever-hour-$V-update.apk"
-          curl -fsSL -o "$FILE" "https://github.com/misterpicklestudios/cleverhour/releases/download/v$V/$FILE"
-          # The same file and key as the installed app, or Android would refuse it.
-          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
-          "$BT/aapt" dump badging "$FILE" | grep "package: name='io.github.jarneleys.cleverhour'"
-          gh release download v0.1.23 -p clever-hour-0.1.23.apk -O old.apk
-          [ "$("$BT/apksigner" verify --print-certs old.apk | grep SHA-256 | head -1)" = "$("$BT/apksigner" verify --print-certs "$FILE" | grep SHA-256 | head -1)" ]
-          code() { "$BT/aapt" dump badging "$1" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1; }
-          if [ "$(code "$FILE")" -le "$(code old.apk)" ]; then echo "::error::Android refuses this update: number $(code "$FILE") is not above $(code old.apk)"; exit 1; fi
-          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" "$FILE" --target "$GITHUB_SHA" --title "Clever Hour $V" --notes "Clever Hour has moved to a new address. Installed apps update to it by themselves."
-          export V FILE; python3 - <<'P'
-          import hashlib, json, os
-          V, F = os.environ["V"], os.environ["FILE"]
-          json.dump({"version": V, "apk": f"https://github.com/JarneLeys/clever-hour/releases/download/v{V}/{F}", "sha256": hashlib.sha256(open(F, "rb").read()).hexdigest(), "api": os.environ["API_URL"]}, open("site/version.json", "w"))
-          P
-          cat site/version.json
-          echo "version=$V" >> "$GITHUB_OUTPUT"
-          echo "::notice::Installed apps get version $V"
-      - uses: actions/upload-pages-artifact@v5
+          FILE="clever-hour-$V-update.apk"; cp update.apk "$FILE"
+          if gh release view "v$V" >/dev/null 2>&1; then gh release upload "v$V" "$FILE" --clobber
+          else gh release create "v$V" "$FILE" --target "$GITHUB_SHA" --title "Clever Hour $V" --notes "Installed apps update to it by themselves."; fi
+          jq -n --arg version "$V" --arg apk "https://github.com/$GITHUB_REPOSITORY/releases/download/v$V/$FILE" --arg sha256 "$(sha256sum "$FILE" | cut -d' ' -f1)" --arg api "$SERVER" '$ARGS.named' | tee site/version.json
+      - if: steps.look.outputs.go == 'true' && steps.look.outputs.open == 'true'
+        uses: actions/upload-pages-artifact@v5
         with: { path: site }
+      - if: steps.look.outputs.go == 'true' && github.event_name != 'schedule'
+        uses: actions/upload-artifact@v7
+        with: { name: before, path: before.apk, retention-days: 1 }
+
+  pages:
+    needs: update
+    if: needs.update.outputs.go == 'true' && needs.update.outputs.open == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
       - id: pages
         uses: actions/deploy-pages@v5
 
   test:
-    needs: move
+    needs: [update, pages]
+    if: ${{ !cancelled() && needs.update.result == 'success' && github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The new way, the oldest app in use, and the last app that still asks the studio site.
+        from: [server, "0.1.23", "0.2.4"]
     steps:
       - uses: actions/checkout@v7
-      - name: Let the version of today's testers update itself
+      - if: matrix.from == 'server'
+        uses: actions/download-artifact@v7
+        with: { name: before }
+      - name: Let that app update itself on Android 14
         env:
           GH_TOKEN: ${{ github.token }}
-          APP_VERSION: ${{ needs.move.outputs.version }}
+          APP_VERSION: ${{ needs.update.outputs.version }}
+          FROM: ${{ matrix.from }}
         run: |
+          case "$FROM" in
+            server) mv before.apk old.apk; export START=0.0.1 LATEST="$STUDIO/version.json" ;;
+            0.1.23) gh release download v0.1.23 -p clever-hour-0.1.23.apk -O old.apk; export START=0.1.23 LATEST=https://jarneleys.github.io/clever-hour/version.json ;;
+            0.2.4) gh release download v0.2.4 -p clever-hour-0.2.4-update.apk -O old.apk; export START=0.2.4 LATEST="$STUDIO/version.json"
+              if [ "$(curl -fsS "$LATEST" | jq -r '.legacy // "none"')" = none ]; then echo "::notice::The studio site has no way over yet"; exit 0; fi ;;
+          esac
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          gh release download v0.1.23 -p clever-hour-0.1.23.apk -O old.apk
           python3 -u update.py old.apk
